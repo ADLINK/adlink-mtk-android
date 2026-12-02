@@ -1,0 +1,603 @@
+From 511eebb9c8a02201100ba2c9dbc251fcf51b839e Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 4 Dec 2026 11:05:51 +0530
+Subject: [PATCH] mxa312m-Adding-display-init
+
+---
+ disp_init/Android.bp       |  24 +++
+ disp_init/LICENSE          | 241 +++++++++++++++++++++++++++++
+ disp_init/src/init_disp.sh | 303 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 568 insertions(+)
+ create mode 100644 disp_init/Android.bp
+ create mode 100644 disp_init/LICENSE
+ create mode 100644 disp_init/src/init_disp.sh
+
+diff --git a/disp_init/Android.bp b/disp_init/Android.bp
+new file mode 100644
+index 0000000000..1570d5c650
+--- /dev/null
++++ b/disp_init/Android.bp
+@@ -0,0 +1,24 @@
++package {
++    default_applicable_licenses: ["external_disp_init_license"],
++}
++
++license {
++    name: "external_disp_init_license",
++    visibility: [":__subpackages__"],
++    license_kinds: [
++        "SPDX-license-identifier-BSD",
++        "SPDX-license-identifier-MIT",
++        "SPDX-license-identifier-NCSA",
++        "legacy_notice",
++        "legacy_unencumbered",
++    ],
++    license_text: [
++        "LICENSE",
++    ],
++}
++
++// System shell binary → /system/bin/init_disp  (installed 0755)
++sh_binary {
++    name: "init_disp",
++    src: "src/init_disp.sh",
++}
+diff --git a/disp_init/LICENSE b/disp_init/LICENSE
+new file mode 100644
+index 0000000000..b9ef0266fb
+--- /dev/null
++++ b/disp_init/LICENSE
+@@ -0,0 +1,241 @@
++"iperf, Copyright (c) 2014-2020, The Regents of the University of California,
++through Lawrence Berkeley National Laboratory (subject to receipt of any
++required approvals from the U.S. Dept. of Energy).  All rights reserved."
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++(1) Redistributions of source code must retain the above copyright notice, this
++list of conditions and the following disclaimer.
++
++(2) Redistributions in binary form must reproduce the above copyright notice,
++this list of conditions and the following disclaimer in the documentation and/
++or other materials provided with the distribution.
++
++(3) Neither the name of the University of California, Lawrence Berkeley
++National Laboratory, U.S. Dept. of Energy nor the names of its contributors may
++be used to endorse or promote products derived from this software without
++specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
++ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
++WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
++ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
++(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
++ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
++SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
++You are under no obligation whatsoever to provide any bug fixes, patches, or
++upgrades to the features, functionality or performance of the source code
++("Enhancements") to anyone; however, if you choose to make your Enhancements
++available either publicly, or directly to Lawrence Berkeley National
++Laboratory, without imposing a separate written license agreement for such
++Enhancements, then you hereby grant the following license: a  non-exclusive,
++royalty-free perpetual license to install, use, modify, prepare derivative
++works, incorporate into other computer software, distribute, and sublicense
++such enhancements or derivative works thereof, in binary and source code form.
++
++=====
++
++This software contains source code (src/cjson.{c,h}) that is:
++
++  Copyright (c) 2009-2017 Dave Gamble and cJSON contributors
++
++  Permission is hereby granted, free of charge, to any person obtaining a copy
++  of this software and associated documentation files (the "Software"), to deal
++  in the Software without restriction, including without limitation the rights
++  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++  copies of the Software, and to permit persons to whom the Software is
++  furnished to do so, subject to the following conditions:
++
++  The above copyright notice and this permission notice shall be included in
++  all copies or substantial portions of the Software.
++
++  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++  THE SOFTWARE.
++
++=====
++
++This software contains source code (src/net.{c,h}) that is:
++
++  This software was developed as part of a project at MIT.
++
++  Copyright (c) 2005-2007 Russ Cox,
++		     Massachusetts Institute of Technology
++
++  Permission is hereby granted, free of charge, to any person obtaining
++  a copy of this software and associated documentation files (the
++  "Software"), to deal in the Software without restriction, including
++  without limitation the rights to use, copy, modify, merge, publish,
++  distribute, sublicense, and/or sell copies of the Software, and to
++  permit persons to whom the Software is furnished to do so, subject to
++  the following conditions:
++
++  The above copyright notice and this permission notice shall be
++  included in all copies or substantial portions of the Software.
++
++  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
++  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
++  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
++  LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
++  OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
++  WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++
++  ===
++
++  Contains parts of an earlier library that has:
++
++  /*
++   * The authors of this software are Rob Pike, Sape Mullender, and Russ Cox
++   *              Copyright (c) 2003 by Lucent Technologies.
++   * Permission to use, copy, modify, and distribute this software for any
++   * purpose without fee is hereby granted, provided that this entire notice
++   * is included in all copies of any software which is or includes a copy
++   * or modification of this software and in all copies of the supporting
++   * documentation for such software.
++   * THIS SOFTWARE IS BEING PROVIDED "AS IS", WITHOUT ANY EXPRESS OR IMPLIED
++   * WARRANTY.  IN PARTICULAR, NEITHER THE AUTHORS NOR LUCENT TECHNOLOGIES MAKE ANY
++   * REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
++   * OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
++  */
++
++=====
++
++This software contains source code (src/net.c) that is:
++
++/*
++ * Copyright (c) 2001 Eric Jackson <ericj@monkey.org>
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *   notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *   notice, this list of conditions and the following disclaimer in the
++ *   documentation and/or other materials provided with the distribution.
++ * 3. The name of the author may not be used to endorse or promote products
++ *   derived from this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
++ * IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
++ * OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
++ * IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
++ * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
++ * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
++ * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
++ * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++ */
++
++=====
++
++This software contains source code (src/queue.h) that is:
++
++  /*
++   * Copyright (c) 1991, 1993
++   *      The Regents of the University of California.  All rights reserved.
++   *
++   * Redistribution and use in source and binary forms, with or without
++   * modification, are permitted provided that the following conditions
++   * are met:
++   * 1. Redistributions of source code must retain the above copyright
++   *    notice, this list of conditions and the following disclaimer.
++   * 2. Redistributions in binary form must reproduce the above copyright
++   *    notice, this list of conditions and the following disclaimer in the
++   *    documentation and/or other materials provided with the distribution.
++   * 3. Neither the name of the University nor the names of its contributors
++   *    may be used to endorse or promote products derived from this software
++   *    without specific prior written permission.
++   *
++   * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
++   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++   * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++   * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
++   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
++   * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
++   * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++   * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
++   * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
++   * SUCH DAMAGE.
++   *
++   *      @(#)queue.h     8.5 (Berkeley) 8/20/94
++   */
++
++=====
++
++This software contains source code (src/units.{c.h}) that is:
++
++  /*---------------------------------------------------------------
++   * Copyright (c) 1999,2000,2001,2002,2003
++   * The Board of Trustees of the University of Illinois
++   * All Rights Reserved.
++   *---------------------------------------------------------------
++   * Permission is hereby granted, free of charge, to any person
++   * obtaining a copy of this software (Iperf) and associated
++   * documentation files (the "Software"), to deal in the Software
++   * without restriction, including without limitation the
++   * rights to use, copy, modify, merge, publish, distribute,
++   * sublicense, and/or sell copies of the Software, and to permit
++   * persons to whom the Software is furnished to do
++   * so, subject to the following conditions:
++   *
++   *
++   * Redistributions of source code must retain the above
++   * copyright notice, this list of conditions and
++   * the following disclaimers.
++   *
++   *
++   * Redistributions in binary form must reproduce the above
++   * copyright notice, this list of conditions and the following
++   * disclaimers in the documentation and/or other materials
++   * provided with the distribution.
++   *
++   *
++   * Neither the names of the University of Illinois, NCSA,
++   * nor the names of its contributors may be used to endorse
++   * or promote products derived from this Software without
++   * specific prior written permission.
++   *
++   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++   * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
++   * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
++   * NONINFRINGEMENT. IN NO EVENT SHALL THE CONTIBUTORS OR COPYRIGHT
++   * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++   * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++   * ARISING FROM, OUT OF OR IN CONNECTION WITH THE
++   * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++   * ________________________________________________________________
++   * National Laboratory for Applied Network Research
++   * National Center for Supercomputing Applications
++   * University of Illinois at Urbana-Champaign
++   * http://www.ncsa.uiuc.edu
++   * ________________________________________________________________
++   *
++   * stdio.c
++   * by Mark Gates <mgates@nlanr.net>
++   * and Ajay Tirumalla <tirumala@ncsa.uiuc.edu>
++   * -------------------------------------------------------------------
++   * input and output numbers, converting with kilo, mega, giga
++   * ------------------------------------------------------------------- */
++
++=====
++
++This software contains source code (src/portable_endian.h) that is:
++
++// "License": Public Domain
++// I, Mathias Panzenböck, place this file hereby into the public domain. Use it at your own risk for whatever you like.
++
++=====
+diff --git a/disp_init/src/init_disp.sh b/disp_init/src/init_disp.sh
+new file mode 100644
+index 0000000000..8593b57144
+--- /dev/null
++++ b/disp_init/src/init_disp.sh
+@@ -0,0 +1,303 @@
++#!/system/bin/sh
++# external/disp_init/src/init_disp.sh
++#
++# Reordered for faster time-to-display: the modeset (which is what makes the
++# DSI-HDMI it6162 bridge actually transmit) now fires as EARLY as possible -
++# right after framework readiness - BEFORE the persistent settings. The
++# panel lights first; lockscreen/timeout/stayon and the secondary enable
++# happen afterwards while the screen is already on.
++
++export PATH=/system/bin:/system/xbin:/vendor/bin:$PATH
++
++CONFIG=/data/disp_config.txt
++LOG=/data/tmp2.txt
++
++: > "$LOG"
++log() { echo "$(date '+%H:%M:%S') [up=$(cut -d. -f1 /proc/uptime)s] $*" >> "$LOG"; }
++log "=== init_disp start uid=$(id -u) ==="
++
++# cmd-based tools (settings/input/cmd) hand their stdout fd to system_server
++# over Binder; a /data file fd is rejected -> "Failed transaction (2147483646)".
++# Always capture through $( ) (a pipe), never redirect straight into $LOG.
++try_cmd() {
++    n=0
++    while [ $n -lt "${RETRIES:-10}" ]; do
++        out=$("$@" 2>&1 </dev/null); rc=$?
++        [ $rc -eq 0 ] && { log "OK (try $n): $*"; return 0; }
++        n=$((n + 1)); sleep 2
++    done
++    log "FAILED after $n tries (rc=$rc): $* :: $out"
++    return 1
++}
++
++# --- Create default config on first run ---
++if [ ! -f "$CONFIG" ]; then
++    cat > "$CONFIG" << 'CFGEOF'
++# init_disp configuration
++# Edit and reboot. Delete this file to regenerate defaults.
++
++# ---- master switch ----
++# auto            : 1 = run at boot, 0 = do nothing
++auto=1
++
++# ---- display mode (mutually exclusive) ----
++# disp_mirror     : 1 = secondary mirrors primary (same content,
++#                   pillarboxed if aspect ratios differ)
++# If both are 1 or both 0, mirror wins and a warning is logged.
++disp_mirror=1
++#not supported
++disp_extended=0
++
++# ---- timing / safety ----
++# min_uptime      : seconds of uptime before touching the display
++#                   pipeline. The DSI-HDMI bridge wedges if poked
++#                   mid-bind (no display until reboot). Do not lower
++#                   without checking the bridge probe time in dmesg.
++# dwell           : DRM connector must report ready this many
++#                   consecutive seconds before it is considered stable
++# conn_timeout    : give up waiting for the connector after N seconds
++# fw_timeout      : give up waiting for zygote after N seconds
++# retries         : per-command retry count in try_cmd
++min_uptime=5
++dwell=3
++conn_timeout=90
++fw_timeout=60
++retries=10
++
++# ---- connector ----
++# connector       : sysfs DRM connector for the primary display
++connector=/sys/class/drm/card0-DSI-1
++
++# ---- modeset (wakes the DSI-HDMI bridge) ----
++# modeset         : 1 = force SLEEP->WAKEUP so the bridge transmits
++# modeset_gap     : seconds between SLEEP and WAKEUP
++# modeset_settle  : seconds to wait after WAKEUP
++# send_menu       : 1 = also send KEYCODE_MENU (82) to dismiss keyguard
++modeset=1
++modeset_gap=2
++modeset_settle=2
++send_menu=1
++
++# ---- secondary display ----
++# enable_ext      : 1 = re-enable external display that the framework
++#                   disables at boot (LogicalDisplayMapper SetEnabled false)
++# ext_timeout     : seconds to wait for the secondary display to appear
++# ext_reassert    : 1 = re-issue enable-display after a delay, in case
++#                   a layout re-apply disabled it again
++# ext_reassert_delay : seconds to wait before re-asserting
++enable_ext=1
++ext_timeout=30
++ext_reassert=1
++ext_reassert_delay=2
++
++# ---- persistent android settings ----
++# set_lockscreen  : 1 = disable the lockscreen
++# set_timeout     : screen_off_timeout in ms, 0 = leave alone
++#                   (2147483647 = effectively never)
++# set_stayon      : stay_on_while_plugged_in bitmask, -1 = leave alone
++#                   (7 = AC + USB + wireless)
++set_lockscreen=1
++set_timeout=2147483647
++set_stayon=7
++
++# ---- logging ----
++# verbose         : 1 = dump full display state at the end
++verbose=1
++CFGEOF
++    chmod 644 "$CONFIG"
++    log "created default config at $CONFIG"
++else
++    log "using existing config $CONFIG"
++fi
++
++cfg_get() {
++    v=$(grep -E "^[[:space:]]*$1[[:space:]]*=" "$CONFIG" 2>/dev/null \
++        | tail -1 | cut -d= -f2 | cut -d'#' -f1 | tr -d ' \t\r')
++    [ -n "$v" ] && echo "$v" || echo "$2"
++}
++
++AUTO=$(cfg_get auto 1)
++MIRROR=$(cfg_get disp_mirror 1)
++EXTENDED=$(cfg_get disp_extended 0)
++MIN_UPTIME=$(cfg_get min_uptime 25)
++DWELL=$(cfg_get dwell 5)
++CONN_TIMEOUT=$(cfg_get conn_timeout 90)
++FW_TIMEOUT=$(cfg_get fw_timeout 60)
++RETRIES=$(cfg_get retries 10)
++CONN=$(cfg_get connector /sys/class/drm/card0-DSI-1)
++MODESET=$(cfg_get modeset 1)
++MODESET_GAP=$(cfg_get modeset_gap 3)
++MODESET_SETTLE=$(cfg_get modeset_settle 3)
++SEND_MENU=$(cfg_get send_menu 1)
++ENABLE_EXT=$(cfg_get enable_ext 1)
++EXT_TIMEOUT=$(cfg_get ext_timeout 30)
++EXT_REASSERT=$(cfg_get ext_reassert 1)
++EXT_REASSERT_DELAY=$(cfg_get ext_reassert_delay 5)
++SET_LOCKSCREEN=$(cfg_get set_lockscreen 1)
++SET_TIMEOUT=$(cfg_get set_timeout 2147483647)
++SET_STAYON=$(cfg_get set_stayon 7)
++VERBOSE=$(cfg_get verbose 1)
++
++# --- Resolve mirror/extended conflict ---
++if [ "$MIRROR" = "1" ] && [ "$EXTENDED" = "1" ]; then
++    log "WARN: disp_mirror and disp_extended both 1 - using mirror"
++    EXTENDED=0
++elif [ "$MIRROR" = "0" ] && [ "$EXTENDED" = "0" ]; then
++    log "WARN: disp_mirror and disp_extended both 0 - defaulting to mirror"
++    MIRROR=1
++fi
++[ "$EXTENDED" = "1" ] && MODE_NAME="extended" || MODE_NAME="mirror"
++
++log "config: auto=$AUTO mode=$MODE_NAME min_uptime=$MIN_UPTIME dwell=$DWELL"
++log "config: modeset=$MODESET enable_ext=$ENABLE_EXT connector=$CONN"
++
++[ "$AUTO" = "1" ] || { log "auto disabled, exiting"; exit 0; }
++
++conn_ready() {
++    [ "$(cat $CONN/status 2>/dev/null)" = "connected" ] || return 1
++    [ "$(cat $CONN/enabled 2>/dev/null)" = "enabled" ] || return 1
++    [ -s "$CONN/modes" ] || return 1
++}
++
++# --- 1. Wait for the DRM connector to be STABLY ready ---
++good=0; waited=0
++while [ $waited -lt "$CONN_TIMEOUT" ]; do
++    if conn_ready; then good=$((good + 1))
++    else [ $good -gt 0 ] && log "connector flapped, dwell reset"; good=0
++    fi
++    [ $good -ge "$DWELL" ] && break
++    sleep 1; waited=$((waited + 1))
++done
++log "connector stable=$good after ${waited}s mode=$(head -1 $CONN/modes 2>/dev/null)"
++[ $good -lt "$DWELL" ] && { log "never stabilised - not touching display"; exit 1; }
++
++# --- 2. Hard floor past the bridge bind window ---
++while [ "$(cut -d. -f1 /proc/uptime)" -lt "$MIN_UPTIME" ]; do sleep 1; done
++log "uptime floor ${MIN_UPTIME}s reached"
++
++# --- 3. Framework readiness ---
++j=0
++while [ "$(getprop init.svc.zygote)" != "running" ] && [ $j -lt "$FW_TIMEOUT" ]; do
++    sleep 1; j=$((j + 1))
++done
++k=0
++while ! /system/bin/settings get secure lockscreen.disabled >/dev/null 2>&1; do
++    k=$((k + 1)); [ $k -ge 30 ] && break; sleep 2
++done
++log "zygote=$(getprop init.svc.zygote) boot_completed=$(getprop sys.boot_completed) polls=$k"
++
++# --- 4. Force modeset FIRST so the DSI-HDMI bridge transmits ASAP ---
++# Moved ahead of the persistent settings: the panel should light at the
++# earliest possible moment. The settings below don't need the screen on.
++if [ "$MODESET" = "1" ]; then
++    conn_ready || { log "connector unready before modeset - aborting"; exit 1; }
++    log "forcing modeset (early): SLEEP -> WAKEUP"
++    try_cmd /system/bin/input keyevent KEYCODE_SLEEP
++    sleep "$MODESET_GAP"
++    try_cmd /system/bin/input keyevent KEYCODE_WAKEUP
++    sleep "$MODESET_SETTLE"
++    [ "$SEND_MENU" = "1" ] && try_cmd /system/bin/input keyevent 82
++    log "modeset done - panel should be live"
++else
++    log "modeset=0, skipping"
++fi
++
++# --- 5. Persistent settings (screen is already up by now) ---
++[ "$SET_LOCKSCREEN" = "1" ] && \
++    try_cmd /system/bin/settings put secure lockscreen.disabled 1
++[ "$SET_TIMEOUT" != "0" ] && \
++    try_cmd /system/bin/settings put system screen_off_timeout "$SET_TIMEOUT"
++[ "$SET_STAYON" != "-1" ] && \
++    try_cmd /system/bin/settings put global stay_on_while_plugged_in "$SET_STAYON"
++
++# mirror = desktop mode OFF, extended = desktop mode ON
++if [ "$EXTENDED" = "1" ]; then
++    try_cmd /system/bin/settings put global force_desktop_mode_on_external_displays 1
++    try_cmd /system/bin/settings put global enable_freeform_support 1
++    log "extended mode requested"
++else
++    try_cmd /system/bin/settings put global force_desktop_mode_on_external_displays 0
++    log "mirror mode requested"
++fi
++
++# --- 6. Enable the secondary display ---
++if [ "$ENABLE_EXT" = "1" ]; then
++    sec=""; t=0
++    while [ $t -lt "$EXT_TIMEOUT" ]; do
++        # NOTE: 'cmd display get-displays --type external' omits DISABLED
++        # displays, so it cannot find the one we need to enable.
++        # dumpsys lists logical displays regardless of enabled state.
++        sec=$(dumpsys display 2>/dev/null \
++              | grep -oE '^  Display [0-9]+:' \
++              | grep -oE '[0-9]+' | grep -v '^0$' | head -1)
++        [ -n "$sec" ] && break
++        sleep 2; t=$((t + 2))
++    done
++
++    if [ -n "$sec" ]; then
++        log "secondary display id=$sec found after ${t}s"
++        try_cmd cmd display enable-display "$sec"
++        if [ "$EXT_REASSERT" = "1" ]; then
++            sleep "$EXT_REASSERT_DELAY"
++            cmd display enable-display "$sec" >/dev/null 2>&1
++            log "re-asserted enable-display $sec"
++        fi
++        log "secondary configured in $MODE_NAME mode"
++    else
++        log "no secondary display found after ${t}s"
++    fi
++else
++    log "enable_ext=0, skipping secondary enable"
++fi
++
++if [ "$VERBOSE" = "1" ]; then
++    log "final state:"
++    dumpsys display 2>/dev/null \
++        | grep -E "mDisplayId=|mIsEnabled=|mCommittedState=" >> "$LOG"
++fi
++log "=== done ($MODE_NAME) ==="
++# --- 7. Hotplug watcher: re-kick the secondary after DP hotplug ---
++EXT_CONN=$(cfg_get ext_connector /sys/class/drm/card0-DP-1)
++HOTPLUG_WATCH=$(cfg_get hotplug_watch 1)
++HOTPLUG_SETTLE=$(cfg_get hotplug_settle 3)
++HOTPLUG_METHOD=$(cfg_get hotplug_method display)   # display | sleepwake
++
++kick_secondary() {
++    sleep "$HOTPLUG_SETTLE"          # let link training + HWC hotplug finish
++    if [ "$HOTPLUG_METHOD" = "display" ]; then
++        sec=""; t=0
++        while [ $t -lt "$EXT_TIMEOUT" ]; do
++            sec=$(dumpsys display 2>/dev/null | grep -oE '^  Display [0-9]+:' \
++                  | grep -oE '[0-9]+' | grep -v '^0$' | tail -1)
++            [ -n "$sec" ] && break
++            sleep 1; t=$((t + 1))
++        done
++        if [ -n "$sec" ]; then
++            log "hotplug: cycling display $sec"
++            cmd display disable-display "$sec" >/dev/null 2>&1
++            sleep 1
++            try_cmd cmd display enable-display "$sec"
++            return
++        fi
++        log "hotplug: no secondary found, falling back to sleepwake"
++    fi
++    log "hotplug: SLEEP -> WAKEUP"
++    try_cmd /system/bin/input keyevent KEYCODE_SLEEP
++    sleep "$MODESET_GAP"
++    try_cmd /system/bin/input keyevent KEYCODE_WAKEUP
++    [ "$SEND_MENU" = "1" ] && try_cmd /system/bin/input keyevent 82
++}
++
++if [ "$HOTPLUG_WATCH" = "1" ]; then
++    prev=$(cat "$EXT_CONN/status" 2>/dev/null)
++    log "hotplug watch on $EXT_CONN (state=$prev)"
++    while true; do
++        cur=$(cat "$EXT_CONN/status" 2>/dev/null)
++        if [ "$cur" != "$prev" ]; then
++            log "hotplug: $prev -> $cur"
++            [ "$cur" = "connected" ] && kick_secondary
++            prev=$cur
++        fi
++        sleep 1
++    done
++fi
+-- 
+2.43.0
+

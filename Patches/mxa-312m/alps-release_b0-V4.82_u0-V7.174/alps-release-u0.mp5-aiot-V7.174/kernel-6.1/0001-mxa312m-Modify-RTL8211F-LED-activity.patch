@@ -1,0 +1,71 @@
+From d280391a836a7072604ba581e4e62a28105b9685 Mon Sep 17 00:00:00 2001
+From: Haidar Lee <haidar.lee@adlinktech.com>
+Date: Thu, 15 Jan 2026 16:41:28 +0800
+Subject: [PATCH 1/2] mxa312m: Modify RTL8211F LED activity
+
+---
+ drivers/net/phy/realtek.c | 34 +++++++++++++++++++++++++++++++++-
+ 1 file changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/phy/realtek.c b/drivers/net/phy/realtek.c
+index 70e52d270..473504763 100644
+--- a/drivers/net/phy/realtek.c
++++ b/drivers/net/phy/realtek.c
+@@ -92,6 +92,33 @@ static int rtl821x_write_page(struct phy_device *phydev, int page)
+ 	return __phy_write(phydev, RTL821x_PAGE_SELECT, page);
+ }
+ 
++static int rtl8211f_config_led(struct phy_device *phydev)
++{
++	int ret;
++	u16 regValue;
++
++	ret = phy_write(phydev, RTL821x_PAGE_SELECT, 0x0d04);
++	if (ret < 0)
++		return ret;
++
++	ret = phy_read(phydev, 0x10);
++	if (ret < 0)
++		return ret;
++	regValue = ret;
++
++   regValue |= (0x5 << 6) | (0xB << 10);
++   regValue &= ~(0x1 << 9);
++
++	dev_info(&phydev->mdio.dev, "RTL8211F LED config: writing reg[0x10] = 0x%04x\n", regValue);
++
++	ret = phy_write(phydev, 0x10, regValue);
++	if (ret < 0)
++		return ret;
++
++	ret = phy_write(phydev, RTL821x_PAGE_SELECT, 0x0);
++	return ret;
++}
++
+ static int rtl821x_probe(struct phy_device *phydev)
+ {
+ 	struct device *dev = &phydev->mdio.dev;
+@@ -415,6 +442,11 @@ static int rtl8211f_config_init(struct phy_device *phydev)
+ 			return ret;
+ 		}
+ 
++		ret = rtl8211f_config_led(phydev);
++		if (ret < 0)
++			return ret;
++	
++
+ 		return genphy_soft_reset(phydev);
+ 	}
+ 
+@@ -431,7 +463,7 @@ static int rtl821x_resume(struct phy_device *phydev)
+ 
+ 	msleep(20);
+ 
+-	return 0;
++	return rtl8211f_config_led(phydev);
+ }
+ 
+ static int rtl8211e_config_init(struct phy_device *phydev)
+-- 
+2.43.0
+

@@ -1,0 +1,76 @@
+From 135c2937ff8b88db58c7a7b0e3ad59fdfe5f1fb1 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 31 Jul 2026 14:35:41 +0530
+Subject: [PATCH] mxa312m: Device changes
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ init.project.rc    |  9 +++++++++
+ ko_order_table.csv | 13 ++++++++-----
+ 2 files changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/init.project.rc b/init.project.rc
+index 6065980..0403e91 100644
+--- a/init.project.rc
++++ b/init.project.rc
+@@ -79,6 +79,15 @@ on property:sys.boot_completed=1
+     write /sys/kernel/tracing/instances/mmstat/buffer_size_kb 16
+     write /sys/kernel/tracing/instances/mmstat/events/mmstat/enable 1
+     write /sys/kernel/tracing/instances/mmstat/tracing_on 1
++    start setup_disp
++
++service setup_disp /system/bin/init_disp
++    class core
++    user root
++    group root
++    seclabel u:r:su:s0
++    oneshot
++    disabled
+ 
+ on property:vendor.all.modules.ready=1 && property:ro.boot.dtbo_idx=0
+     insmod /system_dlkm/lib/modules/bluetooth.ko
+diff --git a/ko_order_table.csv b/ko_order_table.csv
+index 04266dc..da38344 100644
+--- a/ko_order_table.csv
++++ b/ko_order_table.csv
+@@ -62,6 +62,7 @@ phy-mtk-tphy.ko,/../kernel_device_modules-6.1/drivers/phy/mediatek/phy-mtk-tphy.
+ pcie-mediatek-gen3.ko,/../kernel_device_modules-6.1/drivers/pci/controller/pcie-mediatek-gen3.ko,ramdisk,Y,Y,user/userdebug/eng
+ xhci-mtk-hcd-v2.ko,/../kernel_device_modules-6.1/drivers/misc/mediatek/usb/usb_xhci/xhci-mtk-hcd-v2.ko,ramdisk,Y,Y,user/userdebug/eng
+ mtu3.ko,/../kernel_device_modules-6.1/drivers/usb/mtu3/mtu3.ko,ramdisk,Y,Y,user/userdebug/eng
++realtek.ko,/drivers/net/phy/realtek.ko,ramdisk,Y,Y,user/userdebug/eng
+ an8801.ko,/../kernel_device_modules-6.1/drivers/net/phy/an8801.ko,ramdisk,Y,Y,user/userdebug/eng
+ pcs_xpcs.ko,/drivers/net/pcs/pcs_xpcs.ko,ramdisk,Y,Y,user/userdebug/eng
+ stmmac-platform.ko,/../kernel_device_modules-6.1/drivers/net/ethernet/stmicro/stmmac/stmmac-platform.ko,ramdisk,Y,Y,user/userdebug/eng
+@@ -130,7 +131,7 @@ mtk_panel_ext.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/mediatek/mediatek
+ panel-truly-tdo-bd0598u40004.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/panel-truly-tdo-bd0598u40004.ko,ramdisk,Y,Y,user/userdebug/eng
+ panel-kd-kd101nd451iia002.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/panel-kd-kd101nd451iia002.ko,ramdisk,Y,Y,user/userdebug/eng
+ panel-boe-tv101wum-lmd.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/panel-boe-tv101wum-lmd.ko,ramdisk,Y,Y,user/userdebug/eng
+-panel-startek-kd070fhfid078.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/panel-startek-kd070fhfid078.ko,ramdisk,Y,Y,user/userdebug/eng
++ite-it6162.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/bridge/ite-it6162.ko,ramdisk,Y,Y,user/userdebug/eng
+ mediatek-drm-gateic.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/mediatek-drm-gateic.ko,ramdisk,Y,Y,user/userdebug/eng
+ mediatek-drm-panel-drv.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/panel/mediatek-drm-panel-drv.ko,ramdisk,Y,Y,user/userdebug/eng
+ mediatek-drm.ko,/../kernel_device_modules-6.1/drivers/gpu/drm/mediatek/mediatek_v2/mediatek-drm.ko,ramdisk,Y,Y,user/userdebug/eng
+@@ -139,6 +140,7 @@ mtk-devapc.ko,/../kernel_device_modules-6.1/drivers/soc/mediatek/mtk-devapc.ko,r
+ mt63xx-debug.ko,/../kernel_device_modules-6.1/drivers/mfd/mt63xx-debug.ko,ramdisk,Y,Y,user/userdebug/eng
+ clkbuf.ko,/../kernel_device_modules-6.1/drivers/misc/mediatek/clkbuf/clkbuf.ko,ramdisk,Y,Y,user/userdebug/eng
+ mt635x-auxadc.ko,/../kernel_device_modules-6.1/drivers/iio/adc/mt635x-auxadc.ko,ramdisk,Y,Y,user/userdebug/eng
++rtc-pcf85063.ko,/drivers/rtc/rtc-pcf85063.ko,ramdisk,Y,Y,user/userdebug/eng
+ rtc-mt6397.ko,/../kernel_device_modules-6.1/drivers/rtc/rtc-mt6397.ko,ramdisk,Y,Y,user/userdebug/eng
+ mtk-spmi-pmic-debug.ko,/../kernel_device_modules-6.1/drivers/mfd/mtk-spmi-pmic-debug.ko,ramdisk,Y,Y,user/userdebug/eng
+ cqhci.ko,/../kernel_device_modules-6.1/drivers/mmc/host/cqhci.ko,ramdisk,Y,Y,user/userdebug/eng
+@@ -275,7 +277,8 @@ mtk-lpm-plat-v1.ko,/../kernel_device_modules-6.1/drivers/misc/mediatek/lpm/modul
+ mtk-lpm-dbg-mt8189.ko,/../kernel_device_modules-6.1/drivers/misc/mediatek/lpm/modules/debug/mt8189/mtk-lpm-dbg-mt8189.ko,vendor,Y,N,user/userdebug/eng
+ sec.ko,/../kernel_device_modules-6.1/drivers/misc/mediatek/masp/sec.ko,vendor,Y,N,user/userdebug/eng
+ spi-mt65xx.ko,/../kernel_device_modules-6.1/drivers/spi/spi-mt65xx.ko,vendor,Y,N,user/userdebug/eng
+-can-dev.ko,/drivers/net/can/dev/can-dev.ko,vendor,Y,N,user/userdebug/eng
+-can.ko,/net/can/can.ko,vendor,Y,N,user/userdebug/eng
+-can-raw.ko,/net/can/can-raw.ko,vendor,Y,N,user/userdebug/eng
+-mcp251xfd.ko,/drivers/net/can/spi/mcp251xfd/mcp251xfd.ko,vendor,Y,N,user/userdebug/eng
++spidev.ko,/drivers/spi/spidev.ko,vendor,Y,N,user/userdebug/eng
++tpm_tis_i2c.ko,/drivers/char/tpm/tpm_tis_i2c.ko,vendor,Y,N,user/userdebug/eng
++tpm_tis_core.ko,/drivers/char/tpm/tpm_tis_core.ko,vendor,Y,N,user/userdebug/eng
++tpm.ko,/drivers/char/tpm/tpm.ko,vendor,Y,N,user/userdebug/eng
++at24.ko,/drivers/misc/eeprom/at24.ko,vendor,Y,N,user/userdebug/eng
+-- 
+2.43.0
+

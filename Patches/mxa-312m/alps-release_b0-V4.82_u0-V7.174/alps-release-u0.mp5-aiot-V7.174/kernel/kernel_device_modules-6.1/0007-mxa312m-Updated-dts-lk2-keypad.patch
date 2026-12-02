@@ -1,0 +1,413 @@
+From 4c7d49e576bb59cf4f09eeb634599628f056ae8e Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Sun, 2 Aug 2026 08:58:51 +0530
+Subject: [PATCH 07/11] mxa312m: Updated-dts-lk2-keypad
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ .../boot/dts/mediatek/aiot8391p2_64_bsp.dts   | 255 +++++++-----------
+ 1 file changed, 92 insertions(+), 163 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index 76b18d4..f7aacf2 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -43,6 +43,16 @@ sdio_fixed_3v3: sdio-fixed-3v3 {
+ 		regulator-always-on;
+ 	};
+ 
++	usb_p1_vbus: regulator-5 {
++		compatible = "regulator-fixed";
++		regulator-name = "usb_p1_vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		gpio = <&pio 84 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++
+ 	tboardthermistor1: tboardthermistor1 {
+ 		compatible = "generic-adc-thermal";
+ 		#thermal-sensor-cells = <0>;
+@@ -104,23 +114,22 @@ usb_p3_vbus: regulator@0 {
+ 		enable-active-high;
+ 	};
+ 
+-	extcon_usb_p3: extcon-usb {
+-		compatible = "mediatek,extcon-usb";
+-		pinctrl-names = "default";
+-		pinctrl-0 = <&usb3_drv_vbus>;
+-		vbus-supply = <&usb_p3_vbus>;
+-		vbus-voltage = <5000000>;
+-		vbus-current = <0>;
+-		mediatek,skip-role-set;
+-		tcpc = "type_c_port1";
+-	};
+-
+-	ext_3v3: ext-3v3 {
++	pins_wcn_3v3_en: regulator-8 {
+ 		compatible = "regulator-fixed";
+-		regulator-name = "ext-3v3";
++		regulator-name = "pins_wcn_3v3_en";
+ 		regulator-min-microvolt = <3300000>;
+ 		regulator-max-microvolt = <3300000>;
+-		gpio = <&pio 81 GPIO_ACTIVE_HIGH>;
++		gpio = <&pio 75 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++
++	usb_p0_vbus: usb-p0-vbus {
++		compatible = "regulator-fixed";
++		regulator-name = "p0_vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		gpio = <&pio 82 GPIO_ACTIVE_HIGH>;
+ 		enable-active-high;
+ 	};
+ };
+@@ -263,7 +272,7 @@ &mtkfb {
+ 	pinctrl-7 = <&mtkfb_pins_lcm_led_en1>;
+ 	pinctrl-8 = <&mtkfb_pins_lcm_led_en0>;
+ 
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &eth {
+@@ -395,63 +404,6 @@ pins-cmd-dat {
+ 		};
+ 	};
+ 
+-	mmc0_pins_default: mmc0default {
+-		pins-cmd-dat {
+-			pinmux = <PINMUX_GPIO156__FUNC_MSDC0_DAT7>,
+-				<PINMUX_GPIO157__FUNC_MSDC0_DAT6>,
+-				<PINMUX_GPIO158__FUNC_MSDC0_DAT5>,
+-				<PINMUX_GPIO159__FUNC_MSDC0_DAT4>,
+-				<PINMUX_GPIO161__FUNC_MSDC0_CMD>,
+-				<PINMUX_GPIO163__FUNC_MSDC0_DAT3>,
+-				<PINMUX_GPIO164__FUNC_MSDC0_DAT2>,
+-				<PINMUX_GPIO165__FUNC_MSDC0_DAT1>,
+-				<PINMUX_GPIO166__FUNC_MSDC0_DAT0>;
+-			input-enable;
+-			drive-strength = <MTK_DRIVE_6mA>;
+-			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+-		};
+-		pins-clk {
+-			pinmux = <PINMUX_GPIO162__FUNC_MSDC0_CLK>;
+-			drive-strength = <MTK_DRIVE_6mA>;
+-			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+-		};
+-		pins-rst {
+-			pinmux = <PINMUX_GPIO160__FUNC_MSDC0_RSTB>;
+-			drive-strength = <MTK_DRIVE_6mA>;
+-			bias-pull-up = <MTK_PUPD_SET_R1R0_00>;
+-		};
+-	};
+-
+-	mmc0_pins_uhs: mmc0@0{
+-		pins-cmd-dat {
+-			pinmux = <PINMUX_GPIO156__FUNC_MSDC0_DAT7>,
+-				<PINMUX_GPIO157__FUNC_MSDC0_DAT6>,
+-				<PINMUX_GPIO158__FUNC_MSDC0_DAT5>,
+-				<PINMUX_GPIO159__FUNC_MSDC0_DAT4>,
+-				<PINMUX_GPIO161__FUNC_MSDC0_CMD>,
+-				<PINMUX_GPIO163__FUNC_MSDC0_DAT3>,
+-				<PINMUX_GPIO164__FUNC_MSDC0_DAT2>,
+-				<PINMUX_GPIO165__FUNC_MSDC0_DAT1>,
+-				<PINMUX_GPIO166__FUNC_MSDC0_DAT0>;
+-			input-enable;
+-			drive-strength = <MTK_DRIVE_8mA>;
+-			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+-		};
+-		pins-clk {
+-			pinmux = <PINMUX_GPIO162__FUNC_MSDC0_CLK>;
+-			drive-strength = <MTK_DRIVE_8mA>;
+-			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+-		};
+-		pins-ds {
+-			pinmux = <PINMUX_GPIO167__FUNC_MSDC0_DSL>;
+-			drive-strength = <MTK_DRIVE_8mA>;
+-			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+-		};
+-		pins-rst {
+-			pinmux = <PINMUX_GPIO160__FUNC_MSDC0_RSTB>;
+-			bias-pull-up = <MTK_PUPD_SET_R1R0_00>;
+-		};
+-	};
+ 
+ 	mmc1_pins_default: mmc1default {
+ 		pins-cmd-dat {
+@@ -559,6 +511,13 @@ pins-rx {
+ 		pins-tx {
+ 			pinmux = <PINMUX_GPIO35__FUNC_UTXD2>;
+ 		};
++		cts-pins {
++			pinmux = <PINMUX_GPIO16__FUNC_UCTS2>;
++			bias-pull-up;
++		};
++		rts-pins {
++			pinmux = <PINMUX_GPIO17__FUNC_URTS2>;
++		};
+ 	};
+ 
+ 	uart3_pins_default: uart3-pins-default {
+@@ -570,6 +529,9 @@ pins-rx {
+ 		pins-tx {
+ 			pinmux = <PINMUX_GPIO37__FUNC_UTXD3>;
+ 		};
++		rtscts-pins {
++			pinmux = <PINMUX_GPIO14__FUNC_UCTS3>,<PINMUX_GPIO15__FUNC_URTS3>;
++		};
+ 	};
+ 
+ 	kpd_gpio: kpd-gpio {
+@@ -596,14 +558,22 @@ pins-bus{
+                };
+        };
+ 
+-	i2c6_pins: i2c6-default {
+-		pins-bus {
+-			pinmux = <PINMUX_GPIO63__FUNC_SCL6>,
+-				<PINMUX_GPIO64__FUNC_SDA6>;
+-			bias-pull-up = <MTK_PULL_SET_RSEL_111>;
++	i2c2_pins:i2c2{
++		pins-bus{
++			pinmux = <PINMUX_GPIO56__FUNC_SDA2>,
++					<PINMUX_GPIO55__FUNC_SCL2>;
++			bias-pull-up;
+ 		};
+ 	};
+ 
++//	i2c6_pins: i2c6-default {
++//		pins-bus {
++//			pinmux = <PINMUX_GPIO63__FUNC_SCL6>,
++//				<PINMUX_GPIO64__FUNC_SDA6>;
++//			bias-pull-up = <MTK_PULL_SET_RSEL_111>;
++//		};
++//	};
++
+ 	tpm_pins: tpm-pins {
+ 		pins-rst {
+ 			pinmux = <PINMUX_GPIO11__FUNC_GPIO11>;
+@@ -614,19 +584,6 @@ pins-intr {
+ 		};
+ 	};
+ 
+-	touch_default: touch-default {
+-		pin-irq{
+-			pinmux = <PINMUX_GPIO11__FUNC_GPIO11>;
+-			input-enable;
+-			bias-disable;
+-		};
+-
+-		pin-reset {
+-			pinmux = <PINMUX_GPIO10__FUNC_GPIO10>;
+-			output-high;
+-		};
+-	};
+-
+ 	spi0_pins: spi0-pins {
+ 		pins-spi-bus {
+ 			pinmux = <PINMUX_GPIO69__FUNC_SPIM0_CSB>,
+@@ -753,7 +710,7 @@ &i2c5 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c5_pins>;
+ 	clock-frequency = <400000>;
+-	status = "okay";
++	status = "disabled";
+ 
+ 	rt1711_typec: rt1711h@4e {
+ 		compatible = "richtek,rt1715";
+@@ -883,11 +840,11 @@ dfp-d {
+ 			};
+ 		};
+ 
+-		port {
+-			tcpc_typec_usb_p3: endpoint@0 {
+-				remote-endpoint = <&ssusb_mux_p3>;
+-			};
+-		};
++//		port {
++//			tcpc_typec_usb_p3: endpoint@0 {
++//				remote-endpoint = <&ssusb_mux_p3>;
++//			};
++//		};
+ 	};
+ 
+ 	nt50358a@3e {
+@@ -938,22 +895,10 @@ ST33KTPM2Xi2c@2e {
+ 
+ };
+ 
+-&i2c6 {
+-	status = "okay";
++&i2c2{
+ 	pinctrl-names = "default";
+-	pinctrl-0 = <&i2c6_pins>;
+-	clock-frequency = <400000>;
+-	/* touch device  */
+-	gt9271@14 {
+-		compatible = "goodix,gt9271";
+-		reg = <0x14>;
+-		interrupt-parent = <&pio>;
+-		interrupts = <11 8>;
+-		irq-gpios = <&pio 11 0>;
+-		reset-gpios = <&pio 10 0>;
+-		pinctrl-names = "default";
+-		pinctrl-0 = <&touch_default>;
+-	};
++	pinctrl-0 = <&i2c2_pins>;
++	status = "okay";
+ };
+ 
+ &disp_dvo0 {
+@@ -1158,28 +1103,6 @@ &auxadc {
+ 	status = "okay";
+ };
+ 
+-&mmc0 {
+-	status = "okay";
+-	pinctrl-names = "default", "state_uhs";
+-	pinctrl-0 = <&mmc0_pins_default>;
+-	pinctrl-1 = <&mmc0_pins_uhs>;
+-	bus-width = <8>;
+-	max-frequency = <200000000>;
+-	cap-mmc-highspeed;
+-	mmc-hs200-1_8v;
+-	mmc-hs400-1_8v;
+-	mmc-hs400-enhanced-strobe;
+-	supports-cqe;
+-	cap-mmc-hw-reset;
+-	no-sdio;
+-	no-sd;
+-	non-removable;
+-	hs400-ds-delay = <0x1481b>;
+-	mediatek,hs400-ds-dly3 = <0x14>;
+-	vmmc-supply = <&mt6359p_vemc_reg>;
+-	vqmmc-supply = <&mt6359p_vufs_reg>;
+-};
+-
+ &mmc1 {
+ 	status = "okay";
+ 	pinctrl-names = "default", "state_uhs";
+@@ -1228,14 +1151,17 @@ &mmc2 {
+ 
+ &ssusb {
+ 	pinctrl-names = "default";
++	vbus-supply = <&usb_p0_vbus>;
++	role-switch-default-mode = "host";
+ 	pinctrl-0 = <&usb0_vbus_valid>;
+-	mediatek,uds = <&usb_dp_selector 8>;
++//	mediatek,uds = <&usb_dp_selector 8>;
+ 	wakeup-source;
+ 	status = "okay";
+ };
+ 
+ &usb_host1 {
+ 	xhci-hwrscs-req;
++	vbus-supply = <&usb_p1_vbus>;
+ 	wakeup-source;
+ 	status = "okay";
+ };
+@@ -1258,7 +1184,7 @@ &usb_host4 {
+ 	status = "okay";
+ };
+ 
+-/* port0 usb typec mux start */
++/* port0 usb typec mux start
+ &mt6375_typec {
+ 	port {
+ 		tcpc_typec_usb: endpoint {
+@@ -1282,40 +1208,41 @@ ssusb_mux: endpoint {
+ 		};
+ 	};
+ };
++*/
+ 
+ &usb_dp_selector {
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+-&i2c6 {
+-	ts3usbca4@5d {
+-		compatible = "mediatek,ts3usbca4";
+-		reg = <0x5d>;
+-		mux3v3-supply = <&ext_3v3>;
+-		orientation-switch;
+-
+-		port {
+-			typec_dp_sbu_mux: endpoint {
+-				remote-endpoint = <&tcpc_typec_dp_sbu>;
+-			};
+-		};
+-	};
+-};
++//&i2c6 {
++//	ts3usbca4@5d {
++//		compatible = "mediatek,ts3usbca4";
++//		reg = <0x5d>;
++//		mux3v3-supply = <&ext_3v3>;
++//		orientation-switch;
++//
++//		port {
++//			typec_dp_sbu_mux: endpoint {
++//				remote-endpoint = <&tcpc_typec_dp_sbu>;
++//			};
++//		};
++//	};
++//};
+ /* port0 usb typec mux end */
+ 
+-/* port3 rt1711 typec mux start */
+-&typec_mux_switch_p3 {
+-	orientation-switch;
+-	status = "okay";
+-	port {
+-		ssusb_mux_p3: endpoint@0 {
+-			remote-endpoint = <&tcpc_typec_usb_p3>;
+-		};
+-	};
+-};
++/* port3 rt1711 typec mux start*/
++//&typec_mux_switch_p3 {
++//	orientation-switch;
++//	status = "okay";
++//	port {
++//		ssusb_mux_p3: endpoint@0 {
++//			remote-endpoint = <&tcpc_typec_usb_p3>;
++//		};
++//	};
++//};
+ 
+ &usb_dp_selector_p3 {
+-	status = "okay";
++	status = "disabled";
+ };
+ /* port3 rt1711 typec mux end */
+ 
+@@ -1430,6 +1357,8 @@ &keypad {
+ 	mediatek,kpd-hw-rstkey = <17>;
+ 	mediatek,kpd-hw-pwrkey = <8>;
+ 	mediatek,use-extend-type = <0>;
++	mediatek,hw-recovery-key = <255>;
++	mediatek,hw-factory-key  = <255>;
+ 	/*HW Keycode [0~71] -> Linux Keycode*/
+ 	mediatek,hw-map-num = <72>;
+ 	mediatek,hw-init-map = <115 0 0 0 0 0 0 0 0
+@@ -1445,8 +1374,8 @@ &keypad {
+ 	mediatek,kpd-hw-dl-key0 = <0>;
+ 	mediatek,kpd-hw-dl-key1 = <1>;
+ 	mediatek,kpd-hw-dl-key2 = <8>;
+-	mediatek,kpd-hw-recovery-key = <0>;
+-	mediatek,kpd-hw-factory-key  = <17>;
++	mediatek,kpd-hw-recovery-key = <255>;
++	mediatek,kpd-hw-factory-key  = <255>;
+ 	status = "okay";
+ };
+ 
+-- 
+2.43.0
+

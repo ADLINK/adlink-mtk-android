@@ -1,0 +1,428 @@
+From c382cafbd1eb7d1d322592beb54783d7aaf7dd62 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 4 Dec 2026 11:01:00 +0530
+Subject: [PATCH 12/12] mxa-312m : Android HDMI hotplug support
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ drivers/gpu/drm/bridge/ite-it6162.c           |  98 ++++++++++-
+ .../mediatek_v2/mtk_drm_edp/mtk_drm_edp.c     | 157 +++++++++++++++---
+ 2 files changed, 227 insertions(+), 28 deletions(-)
+
+diff --git a/drivers/gpu/drm/bridge/ite-it6162.c b/drivers/gpu/drm/bridge/ite-it6162.c
+index dea50e0..4111f3e 100644
+--- a/drivers/gpu/drm/bridge/ite-it6162.c
++++ b/drivers/gpu/drm/bridge/ite-it6162.c
+@@ -251,6 +251,8 @@ struct it6162 {
+ 	struct regmap *it6162_regmap;
+ 
+ 	struct delayed_work hdcp_work;
++	/* panel mode: tell DRM/Android about HDMI sink plug/unplug */
++	struct work_struct hpd_work;
+ 
+ 	struct regulator *pwr18;
+ 	struct regulator *ovdd;
+@@ -864,7 +866,15 @@ static void it6162_interrupt_handler(struct it6162 *it6162)
+ 	if (it6162->connector_status != connector_status) {
+ 		it6162->connector_status = connector_status;
+ 
+-		if (it6162->bridge_hpd_enable)
++		if (it6162->as_panel)
++			/*
++			 * Panel mode has no bridge HPD path, so a late HDMI
++			 * plug used to go unnoticed by DRM. Defer to a work
++			 * item: the re-probe it triggers reads the EDID over
++			 * the infoblock, which must not run in this IRQ thread.
++			 */
++			schedule_work(&it6162->hpd_work);
++		else if (it6162->bridge_hpd_enable)
+ 			drm_bridge_hpd_notify(&it6162->bridge,
+ 					      it6162->connector_status);
+ 	}
+@@ -1657,6 +1667,58 @@ static int it6162_panel_disable(struct drm_panel *panel)
+ 	return 0;
+ }
+ 
++static void it6162_hpd_work(struct work_struct *work)
++{
++	struct it6162 *it6162 = container_of(work, struct it6162, hpd_work);
++	bool connected = it6162->connector_status == connector_status_connected;
++
++	dev_info(it6162->dev, "HDMI sink %s", connected ? "plugged" : "unplugged");
++
++	if (it6162->edev)
++		extcon_set_state_sync(it6162->edev, EXTCON_DISP_HDMI, connected);
++
++	/* uevent -> userspace re-probes -> EDID/modes in sysfs refresh */
++	if (it6162->panel_connector && it6162->panel_connector->dev)
++		drm_kms_helper_hotplug_event(it6162->panel_connector->dev);
++}
++
++/*
++ * CEA-861 VIC 16, 1920x1080@60. Used when there is no usable EDID (no HDMI
++ * sink at boot, EDID timeout, or a sink without a ~1080p mode). Without it
++ * get_modes returns 0 and the DRM core falls back to drm_add_modes_noedid()
++ * = 1024x768/800x600/848x480/640x480; the MTK DSI path then keeps 1024x768
++ * for the whole boot, even after a monitor is plugged in.
++ */
++static const struct drm_display_mode it6162_fallback_mode = {
++	DRM_MODE("1920x1080", DRM_MODE_TYPE_DRIVER, 148500,
++		 1920, 2008, 2052, 2200, 0,
++		 1080, 1084, 1089, 1125, 0,
++		 DRM_MODE_FLAG_PHSYNC | DRM_MODE_FLAG_PVSYNC),
++};
++
++static int it6162_add_fallback_mode(struct it6162 *it6162,
++				    struct drm_connector *connector)
++{
++	struct drm_display_mode *mode;
++
++	mode = drm_mode_duplicate(connector->dev, &it6162_fallback_mode);
++	if (!mode)
++		return 0;
++
++	mode->type |= DRM_MODE_TYPE_PREFERRED;
++	drm_mode_set_name(mode);
++	drm_mode_probed_add(connector, mode);
++
++	/* sane physical size so Android computes a normal dpi */
++	connector->display_info.width_mm = 527;
++	connector->display_info.height_mm = 296;
++
++	dev_info(it6162->dev, "no usable EDID, using fallback 1920x1080@60");
++	return 1;
++}
++
++#define IT6162_EDID_RETRIES	2
++
+ static int it6162_panel_get_modes(struct drm_panel *panel,
+ 				  struct drm_connector *connector)
+ {
+@@ -1668,6 +1730,7 @@ static int it6162_panel_get_modes(struct drm_panel *panel,
+ 	int count = 0;
+ 	int allowed_count = 0;
+ 	bool was_powered_on;
++	int try;
+ 
+ 	it6162->panel_connector = connector;
+ 
+@@ -1682,16 +1745,37 @@ static int it6162_panel_get_modes(struct drm_panel *panel,
+ 		}
+ 	}
+ 
+-	drm_edid = drm_edid_read_custom(connector, it6162_get_edid_block, it6162);
+-	if (!drm_edid) {
+-		dev_err(dev, "failed to read EDID");
++	/*
++	 * Only read the EDID when the HDMI sink is actually there: with no sink
++	 * every infoblock request runs into its 1.8 s timeout, which slows the
++	 * probe for nothing. Retry once on a timeout, since the IT6162 firmware
++	 * may still be settling right after power-on or HPD.
++	 */
++	drm_edid = NULL;
++	if (it6162_detect(it6162) == connector_status_connected) {
++		for (try = 0; try < IT6162_EDID_RETRIES && !drm_edid; try++) {
++			if (try)
++				msleep(200);
++			drm_edid = drm_edid_read_custom(connector,
++							it6162_get_edid_block,
++							it6162);
++		}
++		if (!drm_edid)
++			dev_err(dev, "failed to read EDID");
+ 	} else {
++		dev_info(dev, "no HDMI sink, skipping EDID read");
++	}
++
++	if (drm_edid) {
+ 		drm_edid_connector_update(connector, drm_edid);
+ 		raw_edid = drm_edid_raw(drm_edid);
+ 		if (raw_edid) {
+ 			count = drm_add_edid_modes(connector, (struct edid *)raw_edid);
+ 		}
+ 		drm_edid_free(drm_edid);
++	} else {
++		/* clear a stale EDID so sysfs edid is empty without a sink */
++		drm_edid_connector_update(connector, NULL);
+ 	}
+ 
+ 	if (!was_powered_on) {
+@@ -1715,6 +1799,10 @@ static int it6162_panel_get_modes(struct drm_panel *panel,
+ 		}
+ 	}
+ 
++	/* no EDID, or EDID without a ~1080p mode: never return 0 */
++	if (allowed_count == 0)
++		allowed_count = it6162_add_fallback_mode(it6162, connector);
++
+ 	return allowed_count;
+ }
+ 
+@@ -2051,6 +2139,7 @@ static int it6162_probe(struct i2c_client *client, const struct i2c_device_id *i
+ 	}
+ 
+ 	INIT_DELAYED_WORK(&it6162->hdcp_work, it6162_hdcp_work);
++	INIT_WORK(&it6162->hpd_work, it6162_hpd_work);
+ 
+ 	mutex_init(&it6162->lock);
+ 
+@@ -2122,6 +2211,7 @@ static void it6162_remove(struct i2c_client *client)
+ 
+ 	disable_irq(client->irq);
+ 	cancel_delayed_work_sync(&it6162->hdcp_work);
++	cancel_work_sync(&it6162->hpd_work);
+ 	it6162_hdmi_audio_dev_exit(it6162);
+ 	mutex_destroy(&it6162->lock);
+ }
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
+index d46d3cc..fcba01d 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
+@@ -22,6 +22,7 @@
+ #include <linux/errno.h>
+ #include <linux/kernel.h>
+ #include <linux/media-bus-format.h>
++#include <linux/mutex.h>
+ #include <linux/nvmem-consumer.h>
+ #include <linux/of.h>
+ #include <linux/of_irq.h>
+@@ -131,7 +132,17 @@ struct mtk_edp_efuse_fmt {
+ };
+ 
+ struct mtk_edp {
+-	bool enabled;
++	bool enabled;		/* link trained + video running */
++	/*
++	 * crtc_active: DRM has called atomic_enable and not yet atomic_disable,
++	 * i.e. userspace (HWC) believes this output is on. It stays true even
++	 * if link training failed (e.g. no sink at boot), so the HPD thread
++	 * knows it must bring the link up itself when a sink appears: the HWC
++	 * will not re-modeset a CRTC that is already active with the same mode.
++	 */
++	bool crtc_active;
++	/* link_lock serialises link bring-up/tear-down between atomic and HPD */
++	struct mutex link_lock;
+ 	bool need_debounce;
+ 	bool powered;
+ 	int irq;
+@@ -1926,6 +1937,105 @@ void mtk_edp_aux_read_test(u32 count)
+ 	}
+ }
+ 
++/*
++ * Bring the link up and start video. Shared by atomic_enable and by the HPD
++ * thread (sink plugged in while the CRTC is already active).
++ * Caller must hold link_lock.
++ */
++static int mtk_edp_link_enable_locked(struct mtk_edp *mtk_edp)
++{
++	int ret;
++
++	mtk_edp_aux_panel_poweron(mtk_edp, true);
++
++	ret = mtk_edp_parse_capabilities(mtk_edp);
++	if (ret) {
++		dev_info(mtk_edp->dev, "%s parse capabilities failed, %d\n",
++			 EDPTX_DEBUG_INFO, ret);
++		goto power_off_aux;
++	}
++
++	ret = mtk_edp_training(mtk_edp);
++	if (ret) {
++		dev_info(mtk_edp->dev, "%s Training failed, %d\n",
++			 EDPTX_DEBUG_INFO, ret);
++		goto power_off_aux;
++	}
++
++	ret = mtk_edp_video_config(mtk_edp);
++	if (ret)
++		goto power_off_aux;
++
++	mtk_edp_video_enable(mtk_edp, true);
++
++	/* workaround please first fixed STR */
++	mtk_edp_update_bits(mtk_edp, REG_3FF8_DP_ENC_4P_3,
++			    DVO_ON_W_1_FLDMASK, DVO_ON_W_1_FLDMASK);
++
++	mtk_edp->enabled = true;
++	return 0;
++
++power_off_aux:
++	mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_PWR_STATE,
++			    DP_PWR_STATE_BANDGAP_TPLL, DP_PWR_STATE_MASK);
++	return ret;
++}
++
++/*
++ * Sink appeared while the CRTC is active but the link is down (no sink at
++ * boot, or cable replugged). Retrain here; the sink behind the eDP->HDMI
++ * bridge can take a moment before DPCD/AUX answers, so retry a few times.
++ */
++static void mtk_edp_hpd_link_up(struct mtk_edp *mtk_edp)
++{
++	int i, ret = -ENODEV;
++
++	mutex_lock(&mtk_edp->link_lock);
++	if (!mtk_edp->crtc_active || mtk_edp->enabled || mtk_edp->suspend) {
++		dev_info(mtk_edp->dev,
++			 "%s HPD link-up skipped (crtc_active=%d enabled=%d suspend=%d)\n",
++			 EDPTX_DEBUG_INFO, mtk_edp->crtc_active,
++			 mtk_edp->enabled, mtk_edp->suspend);
++		goto out;
++	}
++
++	/* caps may belong to a previous sink: force a fresh DPCD read */
++	memset(mtk_edp->rx_cap, 0, sizeof(mtk_edp->rx_cap));
++
++	for (i = 0; i < 3; i++) {
++		if (!mtk_edp->train_info.cable_plugged_in)
++			break;
++		msleep(i ? 300 : 200);
++		ret = mtk_edp_link_enable_locked(mtk_edp);
++		if (!ret)
++			break;
++	}
++
++	if (!ret)
++		dev_info(mtk_edp->dev, "%s link retrained on HPD (try %d)\n",
++			 EDPTX_DEBUG_INFO, i);
++	else
++		dev_err(mtk_edp->dev, "%s retrain on HPD failed, %d\n",
++			EDPTX_DEBUG_INFO, ret);
++out:
++	mutex_unlock(&mtk_edp->link_lock);
++}
++
++/* Sink removed: drop the link so the next plug retrains from scratch. */
++static void mtk_edp_hpd_link_down(struct mtk_edp *mtk_edp)
++{
++	mutex_lock(&mtk_edp->link_lock);
++	if (mtk_edp->enabled) {
++		mtk_edp_video_enable(mtk_edp, false);
++		mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_PWR_STATE,
++				    DP_PWR_STATE_BANDGAP_TPLL, DP_PWR_STATE_MASK);
++		mtk_edp->enabled = false;
++		dev_info(mtk_edp->dev, "%s link down on HPD disconnect\n",
++			 EDPTX_DEBUG_INFO);
++	}
++	mutex_unlock(&mtk_edp->link_lock);
++}
++
+ static irqreturn_t mtk_edp_hpd_event_thread(int hpd, void *dev)
+ {
+ 	struct mtk_edp *mtk_edp = dev;
+@@ -1959,9 +2069,12 @@ static irqreturn_t mtk_edp_hpd_event_thread(int hpd, void *dev)
+ 			mtk_edp->need_debounce = false;
+ 			mod_timer(&mtk_edp->debounce_timer,
+ 				  jiffies + msecs_to_jiffies(100) - 1);
++			mtk_edp_hpd_link_down(mtk_edp);
+ 		} else {
+ 			//mtk_edp_pm_ctl(mtk_edp, true);
+ 			dev_info(mtk_edp->dev, "%s MTK_DP_HPD_CONNECT\n", EDPTX_DEBUG_INFO);
++			/* bring the link up BEFORE telling userspace */
++			mtk_edp_hpd_link_up(mtk_edp);
+ 		}
+ 	}
+ 
+@@ -2483,9 +2596,14 @@ static void mtk_edp_bridge_atomic_enable(struct drm_bridge *bridge,
+ 	struct mtk_edp *mtk_edp = mtk_edp_from_bridge(bridge);
+ 	int ret;
+ 
++	mutex_lock(&mtk_edp->link_lock);
++	/* DRM considers the output on from here, even if training fails */
++	mtk_edp->crtc_active = true;
++
+ 	if (mtk_edp->enabled) {
+ 		dev_info(mtk_edp->dev, "%s eDP already enabled\n", EDPTX_DEBUG_INFO);
+ 		dev_info(mtk_edp->dev, "%s %s-\n", EDPTX_DEBUG_INFO, __func__);
++		mutex_unlock(&mtk_edp->link_lock);
+ 		return;
+ 	}
+ 	dev_info(mtk_edp->dev, "%s %s+\n", EDPTX_DEBUG_INFO, __func__);
+@@ -2497,34 +2615,19 @@ static void mtk_edp_bridge_atomic_enable(struct drm_bridge *bridge,
+ 	//	return;
+ 	//}
+ 
+-	mtk_edp_aux_panel_poweron(mtk_edp, true);
+-	mtk_edp_parse_capabilities(mtk_edp);
+-	ret = mtk_edp_training(mtk_edp);
++	ret = mtk_edp_link_enable_locked(mtk_edp);
+ 	if (ret) {
+-		drm_err(mtk_edp->drm_dev, "%s Training failed, %d\n", EDPTX_DEBUG_INFO, ret);
+-		goto power_off_aux;
++		/* e.g. no sink yet: the HPD thread retrains when one appears */
++		drm_err(mtk_edp->drm_dev,
++			"%s link bring-up failed (%d), will retry on HPD\n",
++			EDPTX_DEBUG_INFO, ret);
++		mutex_unlock(&mtk_edp->link_lock);
++		return;
+ 	}
++	mutex_unlock(&mtk_edp->link_lock);
+ 
+-	ret = mtk_edp_video_config(mtk_edp);
+-	if (ret)
+-		goto power_off_aux;
+-
+-	mtk_edp_video_enable(mtk_edp, true);
+-
+-	/* workaround please first fixed STR */
+-	mtk_edp_update_bits(mtk_edp, REG_3FF8_DP_ENC_4P_3,
+-						DVO_ON_W_1_FLDMASK,
+-						DVO_ON_W_1_FLDMASK);
+-
+-	mtk_edp->enabled = true;
+ 	dev_info(mtk_edp->dev, "%s %s-\n", EDPTX_DEBUG_INFO, __func__);
+ 	mtk_edp_hal_verify_clock(mtk_edp);
+-
+-	return;
+-power_off_aux:
+-	mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_PWR_STATE,
+-			   DP_PWR_STATE_BANDGAP_TPLL,
+-			   DP_PWR_STATE_MASK);
+ }
+ 
+ static void mtk_edp_bridge_atomic_disable(struct drm_bridge *bridge,
+@@ -2533,6 +2636,8 @@ static void mtk_edp_bridge_atomic_disable(struct drm_bridge *bridge,
+ 	struct mtk_edp *mtk_edp = mtk_edp_from_bridge(bridge);
+ 
+ 	pr_info("%s %s+\n", EDPTX_DEBUG_INFO, __func__);
++	mutex_lock(&mtk_edp->link_lock);
++	mtk_edp->crtc_active = false;
+ 	mtk_edp->enabled = false;
+ 	mtk_edp_video_enable(mtk_edp, false);
+ 
+@@ -2548,6 +2653,7 @@ static void mtk_edp_bridge_atomic_disable(struct drm_bridge *bridge,
+ 			   BIAS_POWER_ON, PHY_PWR_STATE_OW_VALUE_DP_ENC_4P_3_MASK);
+ 	mtk_edp_update_bits(mtk_edp, REG_3F44_DP_ENC_4P_3,
+ 			   0, PHY_PWR_STATE_OW_EN_DP_ENC_4P_3_MASK);
++	mutex_unlock(&mtk_edp->link_lock);
+ 
+ 	pr_info("%s %s-\n", EDPTX_DEBUG_INFO, __func__);
+ 	/* Ensure the sink is muted */
+@@ -2995,6 +3101,7 @@ static int mtk_edp_probe(struct platform_device *pdev)
+ 		}
+ 
+ 		spin_lock_init(&mtk_edp->irq_thread_lock);
++		mutex_init(&mtk_edp->link_lock);
+ 		irq_set_status_flags(mtk_edp->irq, IRQ_NOAUTOEN);
+ 		ret = devm_request_threaded_irq(dev, mtk_edp->irq, mtk_edp_hpd_event,
+ 						mtk_edp_hpd_event_thread,
+@@ -3009,6 +3116,7 @@ static int mtk_edp_probe(struct platform_device *pdev)
+ 		mtk_edp->need_debounce = true;
+ 		timer_setup(&mtk_edp->debounce_timer, mtk_edp_debounce_timer, 0);
+ 	}else {
++		mutex_init(&mtk_edp->link_lock);
+ 		mtk_edp->aux.wait_hpd_asserted = mtk_edp_wait_hpd_asserted;
+ 	}
+ 
+@@ -3066,6 +3174,7 @@ static int mtk_edp_probe(struct platform_device *pdev)
+ 		dev_info(dev, "%s edp display, power on default", EDPTX_DEBUG_INFO);
+ 		mtk_edp->powered = true;
+ 		mtk_edp->enabled = true;
++		mtk_edp->crtc_active = true;
+ 	}
+ 
+ 	pr_notice("[eDPTX] [SJ] edptx debugfs %s\n", __func__);
+-- 
+2.43.0
+

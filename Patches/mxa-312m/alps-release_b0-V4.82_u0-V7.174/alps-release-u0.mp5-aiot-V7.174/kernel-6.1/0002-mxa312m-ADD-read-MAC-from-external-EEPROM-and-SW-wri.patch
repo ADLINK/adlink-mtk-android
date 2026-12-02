@@ -1,0 +1,196 @@
+From 7984a46cb204ea7b9b27ea8eb97d0bb446831ad6 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Tue, 21 Jul 2026 12:59:03 +0530
+Subject: [PATCH 2/2] mxa312m:
+ ADD-read-MAC-from-external-EEPROM-and-SW-write-prote
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ drivers/misc/eeprom/at24.c                    | 47 +++++++++++++
+ .../ethernet/stmicro/stmmac/stmmac_platform.c | 70 ++++++++++++++++++-
+ 2 files changed, 116 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/misc/eeprom/at24.c b/drivers/misc/eeprom/at24.c
+index e664c1c85..8a05caec4 100644
+--- a/drivers/misc/eeprom/at24.c
++++ b/drivers/misc/eeprom/at24.c
+@@ -39,6 +39,11 @@
+ #define AT24_FLAG_MAC		BIT(2)
+ /* Does not auto-rollover reads to the next slave address. */
+ #define AT24_FLAG_NO_RDROL	BIT(1)
++#define CONFIG_ARCH_ADLINKTECH 1
++#ifdef CONFIG_ARCH_ADLINKTECH
++#include <linux/sysfs.h>
++#define AT24_WP_OFFSET		128
++#endif
+ 
+ /*
+  * I2C EEPROMs from most vendors are inexpensive and mostly interchangeable.
+@@ -83,6 +88,9 @@ struct at24_data {
+ 	u16 page_size;
+ 	u8 flags;
+ 
++#ifdef CONFIG_ARCH_ADLINKTECH
++	bool write_protect;
++#endif
+ 	struct nvmem_device *nvmem;
+ 	struct regulator *vcc_reg;
+ 	void (*read_post)(unsigned int off, char *buf, size_t count);
+@@ -470,6 +478,13 @@ static int at24_write(void *priv, unsigned int off, void *val, size_t count)
+ 	int ret;
+ 
+ 	at24 = priv;
++#ifdef CONFIG_ARCH_ADLINKTECH
++	/* Check if write protection is enabled */
++	if (at24->write_protect && off < AT24_WP_OFFSET) {
++		printk("Write protection is enabled for the first 128 bytes.\n");
++		return -EPERM;
++	}
++#endif
+ 	dev = at24_base_client_dev(at24);
+ 
+ 	if (unlikely(!count))
+@@ -581,6 +596,29 @@ static unsigned int at24_get_offset_adj(u8 flags, unsigned int byte_len)
+ 	}
+ }
+ 
++#ifdef CONFIG_ARCH_ADLINKTECH
++static ssize_t write_protect_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct at24_data *at24 = i2c_get_clientdata(to_i2c_client(dev));
++	return sprintf(buf, "%u\n", at24->write_protect ? 1 : 0);
++}
++
++static ssize_t write_protect_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
++{
++	struct at24_data *at24 = i2c_get_clientdata(to_i2c_client(dev));
++	unsigned long val;
++
++	if (kstrtoul(buf, 10, &val))
++		return -EINVAL;
++
++	at24->write_protect = val ? true : false;
++	return count;
++}
++
++static DEVICE_ATTR_RW(write_protect);
++
++#endif
++
+ static void at24_probe_temp_sensor(struct i2c_client *client)
+ {
+ 	struct at24_data *at24 = i2c_get_clientdata(client);
+@@ -715,6 +753,15 @@ static int at24_probe(struct i2c_client *client)
+ 	at24->num_addresses = num_addresses;
+ 	at24->offset_adj = at24_get_offset_adj(flags, byte_len);
+ 	at24->client_regmaps[0] = regmap;
++	
++#ifdef CONFIG_ARCH_ADLINKTECH
++    err = sysfs_create_file(&client->dev.kobj, &dev_attr_write_protect.attr);
++    if (err) {
++        dev_err(&client->dev, "Unable to create sysfs attribute for write protection\n");
++        return err;
++    }
++	at24->write_protect = true;
++#endif
+ 
+ 	at24->vcc_reg = devm_regulator_get(dev, "vcc");
+ 	if (IS_ERR(at24->vcc_reg))
+diff --git a/drivers/net/ethernet/stmicro/stmmac/stmmac_platform.c b/drivers/net/ethernet/stmicro/stmmac/stmmac_platform.c
+index e81f54a4a..42eb02d04 100644
+--- a/drivers/net/ethernet/stmicro/stmmac/stmmac_platform.c
++++ b/drivers/net/ethernet/stmicro/stmmac/stmmac_platform.c
+@@ -21,6 +21,57 @@
+ #include "stmmac.h"
+ #include "stmmac_platform.h"
+ 
++#include <linux/i2c.h>
++#include <linux/err.h>
++
++#define CONFIG_ARCH_ADLINKTECH 1
++#ifdef CONFIG_ARCH_ADLINKTECH
++#include <linux/i2c.h>
++#include <linux/err.h>
++#include <linux/of.h>
++#include <linux/of_device.h>
++int read_eeprom_mac_address(struct device *dev, unsigned char *mac)
++{
++    struct i2c_client *client;
++    struct device_node *eeprom_node;
++    int ret;
++
++    eeprom_node = of_parse_phandle(dev->of_node, "eeprom", 0);
++    if (!eeprom_node) {
++        dev_err(dev, "Failed to get EEPROM device node from device tree\n");
++        return -ENODEV;
++    }
++
++    client = of_find_i2c_device_by_node(eeprom_node);
++    if (!client) {
++        dev_err(dev, "Failed to get I2C client from device tree\n");
++        of_node_put(eeprom_node);
++        return -ENODEV;
++    } else {
++        dev_info(dev, "Successfully got I2C client from device tree\n");
++    }
++
++    ret = i2c_smbus_read_i2c_block_data(client, 0, 6, mac);
++    if (ret != 6) {
++        dev_err(dev, "Failed to read MAC address from EEPROM, ret: %d\n", ret);
++        ret = -EIO;
++    } else {
++        if (is_zero_ether_addr(mac) || is_broadcast_ether_addr(mac)) {
++            dev_err(dev, "Invalid MAC address read from EEPROM: %pM\n", mac);
++            ret = -EINVAL;
++        } else {
++            dev_info(dev, "Successfully read MAC address from EEPROM: %pM\n", mac);
++            ret = 0;
++        }
++    }
++
++    put_device(&client->dev);
++    of_node_put(eeprom_node);
++
++    return ret;
++}
++#endif
++
+ #ifdef CONFIG_OF
+ 
+ /**
+@@ -426,6 +477,23 @@ stmmac_probe_config_dt(struct platform_device *pdev, u8 *mac)
+ 	if (!plat)
+ 		return ERR_PTR(-ENOMEM);
+ 
++#ifdef CONFIG_ARCH_ADLINKTECH
++    if (read_eeprom_mac_address(&pdev->dev, mac)) {
++        rc = of_get_mac_address(np, mac);
++        if (rc) {
++            if (rc == -EPROBE_DEFER)
++                return ERR_PTR(rc);
++
++            eth_zero_addr(mac);
++        } else {
++            dev_info(&pdev->dev, "Successfully read MAC address from device tree: %pM\n", mac);
++        }
++    } else {
++        dev_info(&pdev->dev, "Successfully read MAC address from EEPROM: %pM\n", mac);
++    }
++#else
++
++
+ 	rc = of_get_mac_address(np, mac);
+ 	if (rc) {
+ 		if (rc == -EPROBE_DEFER)
+@@ -433,7 +501,7 @@ stmmac_probe_config_dt(struct platform_device *pdev, u8 *mac)
+ 
+ 		eth_zero_addr(mac);
+ 	}
+-
++#endif
+ 	phy_mode = device_get_phy_mode(&pdev->dev);
+ 	if (phy_mode < 0)
+ 		return ERR_PTR(phy_mode);
+-- 
+2.43.0
+
