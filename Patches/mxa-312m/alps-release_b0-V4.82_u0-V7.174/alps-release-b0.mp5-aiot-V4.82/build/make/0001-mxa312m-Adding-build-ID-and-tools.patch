@@ -1,0 +1,54 @@
+From 82e7d07e779ad16cf6a0068b794438daea97929a Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 31 Jul 2026 14:36:57 +0530
+Subject: [PATCH] mxa312m: Adding build-ID and tools
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ core/build_id.mk                  | 2 +-
+ target/product/base_system.mk     | 3 +++
+ target/product/generic/Android.bp | 3 +++
+ 3 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/core/build_id.mk b/core/build_id.mk
+index 98ccf47..1c7f658 100644
+--- a/core/build_id.mk
++++ b/core/build_id.mk
+@@ -18,4 +18,4 @@
+ # (like "CRB01").  It must be a single word, and is
+ # capitalized by convention.
+ 
+-BUILD_ID=BP2A.250605.031.A3
++BUILD_ID=BP2A.250605.031.A3_v1.0.0.2
+diff --git a/target/product/base_system.mk b/target/product/base_system.mk
+index a6539bd..80d1d5a 100644
+--- a/target/product/base_system.mk
++++ b/target/product/base_system.mk
+@@ -518,6 +518,9 @@ PRODUCT_PACKAGES_DEBUG := \
+     iotop \
+     iperf3 \
+     iw \
++    spidevtest \
++    eltt2 \
++    init_disp \
+     layertracegenerator \
+     libclang_rt.ubsan_standalone \
+     logpersist.start \
+diff --git a/target/product/generic/Android.bp b/target/product/generic/Android.bp
+index 7198ea3..a4127d4 100644
+--- a/target/product/generic/Android.bp
++++ b/target/product/generic/Android.bp
+@@ -728,7 +728,10 @@ system_image_defaults {
+             "init-debug.rc",
+             "iotop",
+             "iperf3",
++	    "spidevtest",
++	    "eltt2",
+             "iw",
++	    "init_disp",
+             "layertracegenerator",
+             "logpersist.start",
+             "logtagd.rc",
+-- 
+2.43.0
+

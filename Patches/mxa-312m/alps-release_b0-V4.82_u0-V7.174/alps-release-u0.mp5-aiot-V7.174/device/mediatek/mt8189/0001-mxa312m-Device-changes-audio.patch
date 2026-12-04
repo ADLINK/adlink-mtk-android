@@ -1,0 +1,112 @@
+From aca7ce5751b5723620692b4af5c32b922dfe5e8e Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 31 Jul 2026 14:33:58 +0530
+Subject: [PATCH] mxa312m: Device-changes-audio
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ CameraConfig.mk  |  6 +++---
+ audio_device.xml | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 34 insertions(+), 3 deletions(-)
+
+diff --git a/CameraConfig.mk b/CameraConfig.mk
+index c0fd584..22d9a7e 100644
+--- a/CameraConfig.mk
++++ b/CameraConfig.mk
+@@ -8,13 +8,13 @@ MTKCAM_LINUX_KERNEL_VERSION = kernel-6.1
+ CUSTOM_HAL_CAMERA = camera
+ CUSTOM_HAL_IMGSENSOR = sc820cstxd_rear_tur_mipi_raw sc820cstxd_front_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw ov08f10shine_front_tur_mipi_raw imx214_mipi_raw ov48b_mipi_raw hi556_mipi_raw gc05a2_mipi_raw imx258_mipi_raw ov5640_mipi_yuv
+ CUSTOM_HAL_MAIN2_IMGSENSOR =
+-CUSTOM_HAL_MAIN_IMGSENSOR = sc820cstxd_rear_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw hi556_mipi_raw
++CUSTOM_HAL_MAIN_IMGSENSOR = imx258_mipi_raw sc820cstxd_rear_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw hi556_mipi_raw
+ CUSTOM_HAL_SENSORS = sensor
+-CUSTOM_HAL_SUB_IMGSENSOR = sc820cstxd_front_tur_mipi_raw ov08f10shine_front_tur_mipi_raw gc05a2_mipi_raw
++CUSTOM_HAL_SUB_IMGSENSOR = imx258_mipi_raw sc820cstxd_front_tur_mipi_raw ov08f10shine_front_tur_mipi_raw gc05a2_mipi_raw
+ CUSTOM_KERNEL_CAMERA = camera
+ CUSTOM_KERNEL_IMGSENSOR = sc820cstxd_rear_tur_mipi_raw sc820cstxd_front_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw ov08f10shine_front_tur_mipi_raw imx214_mipi_raw ov48b_mipi_raw hi556_mipi_raw gc05a2_mipi_raw imx258_mipi_raw ov5640_mipi_yuv
+ CUSTOM_KERNEL_MAIN2_IMGSENSOR =
+-CUSTOM_KERNEL_MAIN_IMGSENSOR = sc820cstxd_rear_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw hi556_mipi_raw
++CUSTOM_KERNEL_MAIN_IMGSENSOR = imx258_mipi_raw sc820cstxd_rear_tur_mipi_raw ov08f10shine_rear_tur_mipi_raw hi556_mipi_raw
+ MTK_CAMERA_APP = no
+ MTK_CAMERA_APP_VERSION = 3
+ MTK_CAM_AIHDR_SUPPORT = 0
+diff --git a/audio_device.xml b/audio_device.xml
+index f46e881..d14fbed 100755
+--- a/audio_device.xml
++++ b/audio_device.xml
+@@ -558,13 +558,23 @@
+             <kctl name="HW_SRC_1_IN_CH1 DL2_CH1" value="0" />
+             <kctl name="HW_SRC_1_IN_CH2 DL2_CH2" value="0" />
+         </path>
++        <!-- MODIFIED: DL1 (primary / notifications-ringtone) fans out to ADDA + I2SOUT0.
++             If your primary stream does not use DL1, this block is simply never applied. -->
+         <path name="PLAYBACK12_TO_ADDA_DL" value="turnon">
+             <kctl name="ADDA_DL_CH1 DL1_CH1" value="1" />
+             <kctl name="ADDA_DL_CH2 DL1_CH2" value="1" />
++            <kctl name="I2SOUT0_CH1 DL1_CH1" value="1" />
++            <kctl name="I2SOUT0_CH2 DL1_CH2" value="1" />
++            <kctl name="I2S_OUT0_Mux" value="Dummy_Widget" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Dummy_Widget" />
+         </path>
+         <path name="PLAYBACK12_TO_ADDA_DL" value="turnoff">
+             <kctl name="ADDA_DL_CH1 DL1_CH1" value="0" />
+             <kctl name="ADDA_DL_CH2 DL1_CH2" value="0" />
++            <kctl name="I2SOUT0_CH1 DL1_CH1" value="0" />
++            <kctl name="I2SOUT0_CH2 DL1_CH2" value="0" />
++            <kctl name="I2S_OUT0_Mux" value="Normal" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Normal" />
+         </path>
+         <path name="PLAYBACK12_TO_I2S0" value="turnon">
+             <kctl name="I2SOUT0_CH1 DL1_CH1" value="1" />
+@@ -606,13 +616,24 @@
+             <kctl name="I2SOUT1_CH1 DL6_CH1" value="0" />
+             <kctl name="I2SOUT1_CH2 DL6_CH2" value="0" />
+         </path>
++        <!-- MODIFIED: DL3 (deep-buffer/media) fans out to BOTH ADDA (on-board codec)
++             and I2SOUT0 (-> IT6162 DSI-HDMI bridge). Safe: no hostless endpoint.
++             To make it I2S-only later, remove the two ADDA_DL lines. -->
+         <path name="PLAYBACK3_TO_ADDA_DL" value="turnon">
+             <kctl name="ADDA_DL_CH1 DL3_CH1" value="1" />
+             <kctl name="ADDA_DL_CH2 DL3_CH2" value="1" />
++            <kctl name="I2SOUT0_CH1 DL3_CH1" value="1" />
++            <kctl name="I2SOUT0_CH2 DL3_CH2" value="1" />
++            <kctl name="I2S_OUT0_Mux" value="Dummy_Widget" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Dummy_Widget" />
+         </path>
+         <path name="PLAYBACK3_TO_ADDA_DL" value="turnoff">
+             <kctl name="ADDA_DL_CH1 DL3_CH1" value="0" />
+             <kctl name="ADDA_DL_CH2 DL3_CH2" value="0" />
++            <kctl name="I2SOUT0_CH1 DL3_CH1" value="0" />
++            <kctl name="I2SOUT0_CH2 DL3_CH2" value="0" />
++            <kctl name="I2S_OUT0_Mux" value="Normal" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Normal" />
+         </path>
+         <path name="PLAYBACK3_TO_I2S0" value="turnon">
+             <kctl name="I2SOUT0_CH1 DL3_CH1" value="1" />
+@@ -654,13 +675,23 @@
+             <kctl name="I2SOUT1_CH1 DL24_CH1" value="0" />
+             <kctl name="I2SOUT1_CH2 DL24_CH2" value="0" />
+         </path>
++        <!-- MODIFIED: DL4 (fast / UI-touch sounds) fans out to ADDA + I2SOUT0.
++             If your fast stream does not use DL4, this block is simply never applied. -->
+         <path name="PLAYBACK5_TO_ADDA_DL" value="turnon">
+             <kctl name="ADDA_DL_CH1 DL4_CH1" value="1" />
+             <kctl name="ADDA_DL_CH2 DL4_CH2" value="1" />
++            <kctl name="I2SOUT0_CH1 DL4_CH1" value="1" />
++            <kctl name="I2SOUT0_CH2 DL4_CH2" value="1" />
++            <kctl name="I2S_OUT0_Mux" value="Dummy_Widget" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Dummy_Widget" />
+         </path>
+         <path name="PLAYBACK5_TO_ADDA_DL" value="turnoff">
+             <kctl name="ADDA_DL_CH1 DL4_CH1" value="0" />
+             <kctl name="ADDA_DL_CH2 DL4_CH2" value="0" />
++            <kctl name="I2SOUT0_CH1 DL4_CH1" value="0" />
++            <kctl name="I2SOUT0_CH2 DL4_CH2" value="0" />
++            <kctl name="I2S_OUT0_Mux" value="Normal" />
++            <kctl name="PLAYBACK_DUMMY_TO_I2SOUT0_Mux" value="Normal" />
+         </path>
+         <path name="PLAYBACK5_TO_I2S0" value="turnon">
+             <kctl name="I2SOUT0_CH1 DL4_CH1" value="1" />
+-- 
+2.43.0
+

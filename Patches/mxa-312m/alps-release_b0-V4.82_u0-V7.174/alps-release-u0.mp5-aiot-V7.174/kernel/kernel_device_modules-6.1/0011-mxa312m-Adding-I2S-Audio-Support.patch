@@ -1,0 +1,370 @@
+From 88d4d2fe595c100b857bed806d80073c81517ac4 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 31 Jul 2026 14:50:28 +0530
+Subject: [PATCH 11/11] mxa312m: Adding-I2S-Audio-Support
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ .../boot/dts/mediatek/aiot8391p2_64_bsp.dts   |   3 +-
+ arch/arm64/boot/dts/mediatek/mt8189.dts       |  58 ++++++++-
+ drivers/gpu/drm/bridge/ite-it6162.c           | 117 +++++++++++++-----
+ 3 files changed, 144 insertions(+), 34 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index 4eca273..092dfae 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -782,7 +782,7 @@ it6162_codec: hdmi-bridge@58 {
+                 //pp3300-supply = <&dsi0_pp3300>;
+                 pinctrl-names = "default";
+                 pinctrl-0 = <&it6162_int_pins>;
+-                //ite,i2s-audio;
++                ite,i2s-audio;
+                 ports {
+                         #address-cells = <1>;
+                         #size-cells = <0>;
+@@ -914,6 +914,7 @@ panel_edp_in: endpoint {
+ &dispsys_config {
+ 	scenario-num = <2>;
+ 	scenario = <0>,<13>;
++	//scenario = <1>,<14>;
+ 	//pinctrl-names = "mode_te_te";
+ 	//pinctrl-0 = <&mtkfb_pins_lcm_dsi_te>;
+ 	mboxes = <&gce 0 0 CMDQ_THR_PRIO_4>,
+diff --git a/arch/arm64/boot/dts/mediatek/mt8189.dts b/arch/arm64/boot/dts/mediatek/mt8189.dts
+index b7ca437..d99fb23 100644
+--- a/arch/arm64/boot/dts/mediatek/mt8189.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8189.dts
+@@ -8018,7 +8018,9 @@ afe: mt8189-afe-pcm@11050000 {
+ 				"aud-ext-spkr-amp-off",
+ 				"aud-ext-spkr-amp-on",
+ 				"aud-gpio-i2sin1-off",
+-				"aud-gpio-i2sin1-on";
++				"aud-gpio-i2sin1-on",
++				"aud-gpio-i2sout0-off",
++				"aud-gpio-i2sout0-on";
+ 			pinctrl-0 = <&aud_clk_mosi_off>;
+ 			pinctrl-1 = <&aud_clk_mosi_on>;
+ 			pinctrl-2 = <&aud_dat_mosi0_off>;
+@@ -8039,6 +8041,8 @@ afe: mt8189-afe-pcm@11050000 {
+ 			pinctrl-17 = <&aud_ext_spkr_amp_on>;
+ 			pinctrl-18 = <&aud_gpio_i2sin1_off>;
+ 			pinctrl-19 = <&aud_gpio_i2sin1_on>;
++			pinctrl-20 = <&aud_gpio_i2sout0_off>;
++			pinctrl-21 = <&aud_gpio_i2sout0_on>;
+ 			/* Only for ETDM out 4 */
+ 			etdm-out-ch = <2>;
+ 			etdm-out-sync = <0>; /* 0: disable; 1: enable */
+@@ -11475,6 +11479,58 @@ pins-cmd4-dat {
+ 			bias-disable;
+ 		};
+ 	};
++
++	aud_gpio_i2sout0_off: aud-gpio-i2sout0-off {
++		pins-cmd1-dat {
++			pinmux = <PINMUX_GPIO107__FUNC_GPIO107>;
++			input-enable;
++			bias-pull-down;
++		};
++
++		pins-cmd2-dat {
++			pinmux = <PINMUX_GPIO108__FUNC_GPIO108>;
++			input-enable;
++			bias-pull-down;
++		};
++
++		pins-cmd3-dat {
++			pinmux = <PINMUX_GPIO109__FUNC_GPIO109>;
++			input-enable;
++			bias-pull-down;
++		};
++
++		pins-cmd4-dat {
++			pinmux = <PINMUX_GPIO110__FUNC_GPIO110>;
++			input-enable;
++			bias-pull-down;
++		};
++	};
++
++	aud_gpio_i2sout0_on: aud-gpio-i2sout0-on {
++		pins-cmd1-dat {
++			pinmux = <PINMUX_GPIO107__FUNC_I2SOUT0_MCK>;
++			input-schmitt-enable;
++			bias-disable;
++		};
++
++		pins-cmd2-dat {
++			pinmux = <PINMUX_GPIO108__FUNC_I2SOUT0_BCK>;
++			input-schmitt-enable;
++			bias-disable;
++		};
++
++		pins-cmd3-dat {
++			pinmux = <PINMUX_GPIO109__FUNC_I2SOUT0_LRCK>;
++			input-schmitt-enable;
++			bias-disable;
++		};
++
++		pins-cmd4-dat {
++			pinmux = <PINMUX_GPIO110__FUNC_I2SOUT0_DO>;
++			input-schmitt-enable;
++			bias-disable;
++		};
++	};
+ };
+ /* AUDIO GPIO standardization end */
+ 
+diff --git a/drivers/gpu/drm/bridge/ite-it6162.c b/drivers/gpu/drm/bridge/ite-it6162.c
+index f0340e1..dea50e0 100644
+--- a/drivers/gpu/drm/bridge/ite-it6162.c
++++ b/drivers/gpu/drm/bridge/ite-it6162.c
+@@ -229,6 +229,13 @@ struct it6162_infoblock_msg {
+ 	u8 msg[32];
+ };
+ 
++#include <linux/extcon-provider.h>
++
++static const unsigned int it6162_extcon_cable[] = {
++        EXTCON_DISP_HDMI,
++        EXTCON_NONE,
++};
++
+ struct it6162 {
+ 	struct drm_bridge bridge;
+ 	struct drm_panel panel;
+@@ -277,6 +284,8 @@ struct it6162 {
+ 
+ 	bool bridge_hpd_enable;
+ 
++	struct extcon_dev *edev;
++
+ };
+ 
+ static struct it6162 *bridge_to_it6162(struct drm_bridge *bridge)
+@@ -379,7 +388,6 @@ static bool it6162_infoblock_complete(struct it6162 *it6162)
+ 	int tmp;
+ 
+ 	tmp = it6162_infoblock_read(it6162, OFFSET_HOST_SETTING);
+-	dev_info(it6162->dev, "%s %x", __func__, tmp);
+ 	if (tmp == 0) {
+ 		if (it6162->data_buf_sts == NO_STS) {
+ 			int int_status = it6162_infoblock_read(it6162, OFFSET_EVENT_CHG);
+@@ -403,7 +411,6 @@ static int it6162_infoblock_wait_complete(struct it6162 *it6162)
+ 				val, val == true,
+ 				50 * 1000, TIMEOUT_INFOBLOCK_MS * 1000);
+ 
+-	dev_info(dev, "%s status = %d %d", __func__, status, (int)val);
+ 	if (status < 0) {
+ 		dev_err(dev, "%s err status = %d", __func__, status);
+ 		return -ETIMEDOUT;
+@@ -414,7 +421,6 @@ static int it6162_infoblock_wait_complete(struct it6162 *it6162)
+ 
+ static int it6162_infoblock_host_set(struct it6162 *it6162, u8 setting)
+ {
+-	dev_info(it6162->dev, "%s %x", __func__, setting);
+ 	it6162_infoblock_write(it6162, OFFSET_HOST_SETTING, setting);
+ 	/*wait command complete*/
+ 	it6162_infoblock_wait_complete(it6162);
+@@ -437,13 +443,11 @@ static int it6162_infoblock_request_data(struct it6162 *it6162,
+ 				val, val == true && it6162->data_buf_sts == BUF_READY,
+ 				50 * 1000, TIMEOUT_INFOBLOCK_MS * 1000);
+ 
+-	dev_info(dev, "%s status = %d %d, %d", __func__, status, it6162->data_buf_sts, (int)val);
+ 	if (status < 0) {
+ 		dev_err(dev, "%s err status = %d %d", __func__, status, it6162->data_buf_sts);
+ 		return -ETIMEDOUT;
+ 	}
+ 
+-	dev_info(dev, "%s [0x%x] 0x%x", __func__, setting, it6162->data_buf_sts);
+ 	if (it6162->data_buf_sts != BUF_READY)
+ 		return -EIO;
+ 
+@@ -460,9 +464,6 @@ static void it6162_infoblock_mipi_config(struct it6162 *it6162,
+ 		  (cfg->en_port0 << 4) | (cfg->lane_swap << 3) |
+ 		  (cfg->pn_swap << 2) | (cfg->lane_num - 1);
+ 
+-	dev_dbg(it6162->dev, "%s 0x%02x 0x%02x", __func__,
+-		cfg_val, cfg->mode);
+-
+ 	it6162_infoblock_write(it6162, OFFSET_MIPI_CONFIG_L, cfg_val);
+ 	it6162_infoblock_write(it6162, OFFSET_MIPI_CONFIG_H, cfg->mode);
+ 
+@@ -525,8 +526,6 @@ static void it6162_tx_hdcp_enable(struct it6162 *it6162,
+ 	guard(mutex)(&it6162->lock);
+ 	it6162_infoblock_write(it6162, OFFSET_TX_SETTING, tmp);
+ 	it6162_infoblock_host_set(it6162, B_SET_CHG);
+-
+-	dev_dbg(it6162->dev, "%s 0x%02x", __func__, tmp);
+ }
+ 
+ static void it6162_tx_hdcp_disable(struct it6162 *it6162)
+@@ -540,16 +539,12 @@ static void it6162_tx_hdcp_disable(struct it6162 *it6162)
+ 	tmp &= 0x0F;
+ 	it6162_infoblock_write(it6162, OFFSET_TX_SETTING, tmp);
+ 	it6162_infoblock_host_set(it6162, B_SET_CHG);
+-
+-	dev_dbg(it6162->dev, "%s 0x%02x", __func__, tmp);
+ }
+ 
+ static void it6162_tx_hdcp_setup(struct it6162 *it6162, u8 ver, bool encription)
+ {
+ 	struct it6162_tx_out_set tx_out;
+ 
+-	dev_dbg(it6162->dev, "%s ver %x enc %d", __func__, ver, encription);
+-
+ 	if (ver != NO_HDCP) {
+ 		tx_out.hdcp_version = ver;
+ 		tx_out.hdcp_encyption = encription;
+@@ -563,7 +558,6 @@ static void it6162_tx_enable(struct it6162 *it6162)
+ {
+ 	it6162->en_hdcp = true;
+ 	it6162->hdcp_version = it6162->tx_out_set.hdcp_version;
+-	dev_dbg(it6162->dev, "%s %d", __func__, it6162->hdcp_version);
+ }
+ 
+ static void it6162_tx_disable(struct it6162 *it6162)
+@@ -571,7 +565,6 @@ static void it6162_tx_disable(struct it6162 *it6162)
+ 	it6162->en_hdcp = false;
+ 	it6162_tx_hdcp_setup(it6162, NO_HDCP, false);
+ 	cancel_delayed_work_sync(&it6162->hdcp_work);
+-	dev_dbg(it6162->dev, "%s %d", __func__, it6162->hdcp_version);
+ }
+ 
+ static void it6162_show_drm_video_mode(struct it6162 *it6162,
+@@ -789,7 +782,6 @@ static void it6162_hdcp_handler(struct it6162 *it6162)
+ 	enum hdcp_state hdcp_sts;
+ 	u8 hdcp_ver;
+ 
+-	dev_info(it6162->dev, "%s %d", __func__, it6162->en_hdcp);
+ 	if (!it6162->en_hdcp)
+ 		return;
+ 
+@@ -1124,8 +1116,6 @@ static enum drm_connector_status it6162_detect(struct it6162 *it6162)
+ 				   connector_status_connected :
+ 				   connector_status_disconnected;
+ 
+-	dev_info(it6162->dev, "%s connector_status %x", __func__,
+-					it6162->connector_status);
+ 	return it6162->connector_status;
+ }
+ 
+@@ -1158,18 +1148,58 @@ static int it6162_get_edid_block(void *data, u8 *buf, unsigned int block,
+ 
+ static void it6162_enable_audio(struct it6162 *it6162)
+ {
+-	struct it6162_audio *config = &it6162->audio_config;
+-
+-	guard(mutex)(&it6162->lock);
+-	it6162_infoblock_write(it6162, 0x3D, config->sample_rate);
+-	it6162_infoblock_write(it6162, 0x3C, (config->channel_number) |
+-					     (config->select << 4) |
+-					     (config->type << 6));
+-	//Standard i2s 16bit, 24bit
+-	it6162_infoblock_write(it6162, 0x3E, 0x80 |
+-					     config->sample_width << 5);
+-
+-	it6162_infoblock_host_set(it6162, HOST_SETTING_AUDIO_INFO);
++        struct it6162_audio *config = &it6162->audio_config;
++        const char __maybe_unused *sample_rate_str = "Unknown";
++        const char __maybe_unused *bit_width_str = "Unknown";
++        const char __maybe_unused *interface_str = "Unknown";
++
++        /* Map Sample Rate Enum to Readable String */
++        switch (config->sample_rate) {
++        case SAMPLE_RATE_32K:    sample_rate_str = "32000 Hz"; break;
++        case SAMPLE_RATE_44_1K:  sample_rate_str = "44100 Hz"; break;
++        case SAMPLE_RATE_48K:    sample_rate_str = "48000 Hz"; break;
++        case SAMPLE_RATE_88_2K:  sample_rate_str = "88200 Hz"; break;
++        case SAMPLE_RATE_96K:    sample_rate_str = "96000 Hz"; break;
++        case SAMPLE_RATE_64K:    sample_rate_str = "64000 Hz"; break;
++        case SAMPLE_RATE_176_4K: sample_rate_str = "176400 Hz"; break;
++        case SAMPLE_RATE_192K:   sample_rate_str = "192000 Hz"; break;
++        }
++
++        /* Map Bit Width Enum to Readable String */
++        switch (config->sample_width) {
++        case WORD_LENGTH_16BIT:  bit_width_str = "16-bit"; break;
++        case WORD_LENGTH_18BIT:  bit_width_str = "18-bit"; break;
++        case WORD_LENGTH_20BIT:  bit_width_str = "20-bit"; break;
++        case WORD_LENGTH_24BIT:  bit_width_str = "24-bit"; break;
++        }
++
++        /* Map Interface Selection Enum to Readable String */
++        switch (config->select) {
++        case 0: interface_str = "I2S"; break;   /* Replace 0 with your actual I2S macro/enum if needed */
++        case 1: interface_str = "SPDIF"; break; /* Replace 1 with your actual SPDIF macro/enum if needed */
++        }
++
++        /* Print the clean, human-readable audio settings
++        dev_info(it6162->dev, "--- Applying Audio Settings ---\n");
++        dev_info(it6162->dev, "  Interface   : %s\n", interface_str);
++        dev_info(it6162->dev, "  Sample Rate : %s\n", sample_rate_str);
++        dev_info(it6162->dev, "  Bit Width   : %s\n", bit_width_str);
++        dev_info(it6162->dev, "  Channels    : %u ch\n", config->channel_number);
++        dev_info(it6162->dev, "--------------------------------\n");
++	*/
++
++        /* Hardware Write Sequence */
++        guard(mutex)(&it6162->lock);
++        it6162_infoblock_write(it6162, 0x3D, config->sample_rate);
++        it6162_infoblock_write(it6162, 0x3C, (config->channel_number) |
++                                             (config->select << 4) |
++                                             (config->type << 6));
++        it6162_infoblock_write(it6162, 0x3E, 0x80 | config->sample_width << 5);
++
++        it6162_infoblock_host_set(it6162, HOST_SETTING_AUDIO_INFO);
++
++
++	extcon_set_state_sync(it6162->edev, EXTCON_DISP_HDMI, true);
+ }
+ 
+ static void it6162_disable_audio(struct it6162 *it6162)
+@@ -1272,7 +1302,6 @@ static int it6162_hdmi_hw_params(struct device *dev, void *data,
+ 				  struct hdmi_codec_params *hparms)
+ {
+ 	struct it6162 *it6162 = dev_get_drvdata(dev);
+-
+ 	return it6162_audio_update_hw_params(it6162, fmt, hparms);
+ }
+ 
+@@ -1329,6 +1358,14 @@ static int it6162_hdmi_register_audio_driver(struct device *dev)
+ 							    &codec_data,
+ 							    sizeof(codec_data));
+ 
++        /* Check if the platform data was successfully copied
++        if (it6162->audio_pdev->dev.platform_data) {
++                struct hdmi_codec_pdata *pdata = it6162->audio_pdev->dev.platform_data;
++                dev_info(dev, "Platform Data attached: max_i2s_channels=%d, i2s=%d\n",
++                         pdata->max_i2s_channels, pdata->i2s);
++        }
++	*/
++
+ 	return PTR_ERR_OR_ZERO(it6162->audio_pdev);
+ }
+ 
+@@ -2047,6 +2084,22 @@ static int it6162_probe(struct i2c_client *client, const struct i2c_device_id *i
+ 		drm_panel_add(&it6162->panel);
+ 
+ 		dev_info(dev, "Registered as DRM panel\n");
++
++		/* Allocate the extcon device for Android */
++		it6162->edev = devm_extcon_dev_allocate(it6162->dev, it6162_extcon_cable);
++		if (IS_ERR(it6162->edev)) {
++			dev_err(it6162->dev, "Failed to allocate extcon device\n");
++			return PTR_ERR(it6162->edev);
++		}
++
++
++		/* Register the extcon device */
++		ret = devm_extcon_dev_register(it6162->dev, it6162->edev);
++		if (ret < 0) {
++			dev_err(it6162->dev, "Failed to register extcon device\n");
++			return ret;
++		}
++
+ 	} else {
+ 		it6162->bridge.funcs = &it6162_bridge_funcs;
+ 		it6162->bridge.of_node = np;
+-- 
+2.43.0
+

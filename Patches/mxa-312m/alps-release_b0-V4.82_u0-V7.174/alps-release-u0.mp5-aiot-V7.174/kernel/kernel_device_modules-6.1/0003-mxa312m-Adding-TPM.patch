@@ -1,0 +1,88 @@
+From d4d203917b77c7a19d7a31c4ab8d6ec0363c2e67 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Mon, 8 Jun 2026 13:36:52 +0530
+Subject: [PATCH 03/11] mxa312m: Adding-TPM
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ .../boot/dts/mediatek/aiot8391p2_64_bsp.dts   | 25 +++++++++++++++++++
+ arch/arm64/configs/mgk_64_k61_defconfig       |  8 ++++++
+ kernel/kleaf/mgk_modules.bzl                  |  3 +++
+ 3 files changed, 36 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index a93fb13..9a2b97d 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -611,6 +611,16 @@ pins-bus {
+ 		};
+ 	};
+ 
++	tpm_pins: tpm-pins {
++		pins-rst {
++			pinmux = <PINMUX_GPIO11__FUNC_GPIO11>;
++			output-high;
++		};
++		pins-intr {
++			pinmux = <PINMUX_GPIO12__FUNC_GPIO12>;
++		};
++	};
++
+ 	touch_default: touch-default {
+ 		pin-irq{
+ 			pinmux = <PINMUX_GPIO11__FUNC_GPIO11>;
+@@ -900,6 +910,21 @@ pcf85063: rtc@51 {
+         quartz-load-femtofarads = <12500>;
+         interrupts-extended = <&pio 9 IRQ_TYPE_LEVEL_LOW>;
+        };
++
++       ST33KTPM2Xi2c@2e {
++        #gpio-cells = <2>;
++        #interrupt-cells = <2>;
++        compatible = "infineon,slb9673";
++        reg = <0x2e>;
++        label = "tpm";
++        pinctrl-names = "default";
++        pinctrl-0 = <&tpm_pins>;
++        interrupt-parent = <&pio>;
++        interrupts = <12 IRQ_TYPE_LEVEL_LOW>;
++        reset-gpio = <&pio 11 GPIO_ACTIVE_LOW>;
++        status = "okay";
++    };
++
+ };
+ 
+ &i2c6 {
+diff --git a/arch/arm64/configs/mgk_64_k61_defconfig b/arch/arm64/configs/mgk_64_k61_defconfig
+index d3ce522..ba406db 100644
+--- a/arch/arm64/configs/mgk_64_k61_defconfig
++++ b/arch/arm64/configs/mgk_64_k61_defconfig
+@@ -768,3 +768,11 @@ CONFIG_REALTEK_PHY=m
+ CONFIG_RTC_DRV_PCF85063=m
+ CONFIG_RTC_CLASS=y
+ CONFIG_RTC_LIB=y
++CONFIG_TPM=y
++CONFIG_TPM_V2=y
++CONFIG_TPM2_MMIO=y
++CONFIG_CMD_TPM=y
++CONFIG_CMD_TPM_V2=y
++CONFIG_TCG_TPM=m
++CONFIG_TCG_TIS_CORE=m
++CONFIG_TCG_TIS_I2C=m
+diff --git a/kernel/kleaf/mgk_modules.bzl b/kernel/kleaf/mgk_modules.bzl
+index 5cc5459..39f3978 100644
+--- a/kernel/kleaf/mgk_modules.bzl
++++ b/kernel/kleaf/mgk_modules.bzl
+@@ -11,6 +11,9 @@ mgk_module_outs = get_gki_modules_list("arm64") + [
+     "drivers/media/v4l2-core/v4l2-flash-led-class.ko",
+     "drivers/net/can/spi/mcp251xfd/mcp251xfd.ko",
+     "drivers/rtc/rtc-pcf85063.ko",
++    "drivers/char/tpm/tpm.ko",
++    "drivers/char/tpm/tpm_tis_core.ko",
++    "drivers/char/tpm/tpm_tis_i2c.ko",
+     "drivers/net/pcs/pcs_xpcs.ko",
+     "drivers/net/phy/realtek.ko",
+     "drivers/phy/mediatek/phy-mtk-mipi-dsi-drv.ko",
+-- 
+2.43.0
+

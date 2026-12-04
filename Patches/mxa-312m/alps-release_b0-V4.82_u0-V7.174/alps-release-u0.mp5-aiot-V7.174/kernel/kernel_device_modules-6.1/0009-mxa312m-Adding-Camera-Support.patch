@@ -1,0 +1,62 @@
+From aa4447f109a4f84d54174e39007c45c2c61e3ca3 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Wed, 15 Jul 2026 15:07:46 +0530
+Subject: [PATCH 09/11] mxa312m: Adding-Camera-Support
+
+---
+ .../boot/dts/mediatek/aiot8391p2_64_bsp.dts    | 18 ++++++++++++++++++
+ .../imx258_mipi_raw/imx258mipiraw_Sensor.c     |  2 +-
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index 593b568..465fc84 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -176,6 +176,17 @@ wwan_led: fm_led-3 {
+ 			default-state = "off";
+         };
+     };
++
++	 cam0_pdn: cam0-pdn-regulator {
++                                compatible = "regulator-fixed";
++                                regulator-name = "cam0_pdn";
++                                regulator-min-microvolt = <1800000>;
++                                regulator-max-microvolt = <1800000>;
++                                gpio = <&pio 74 0>;
++                                enable-active-high;
++                                startup-delay-us = <6000>;
++                        };
++
+ };
+ 
+ &chosen {
+@@ -658,6 +669,13 @@ it6162_reset_hog {
+ 		line-name = "it6162-reset";
+ 	};
+ 
++	cam0_default_pins_pwr_en: cam0@0 {
++           pins-cmd-dat {
++		pinmux = <PINMUX_GPIO74__FUNC_GPIO74>;
++		output-low;
++		};
++	};
++
+ 	usb0_vbus_valid: usb0-vbus-valid {
+ 		pins-cmd0-dat {
+ 			pinmux = <PINMUX_GPIO83__FUNC_VBUSVALID>;
+diff --git a/drivers/misc/mediatek/imgsensor/src/common/v1_1/imx258_mipi_raw/imx258mipiraw_Sensor.c b/drivers/misc/mediatek/imgsensor/src/common/v1_1/imx258_mipi_raw/imx258mipiraw_Sensor.c
+index cd34c93..a4fb2ca 100644
+--- a/drivers/misc/mediatek/imgsensor/src/common/v1_1/imx258_mipi_raw/imx258mipiraw_Sensor.c
++++ b/drivers/misc/mediatek/imgsensor/src/common/v1_1/imx258_mipi_raw/imx258mipiraw_Sensor.c
+@@ -147,7 +147,7 @@ static struct imgsensor_info_struct imgsensor_info = {
+ 	.sensor_output_dataformat = SENSOR_OUTPUT_FORMAT_RAW_R,
+ 	.mclk = 24,
+ 	.mipi_lane_num = SENSOR_MIPI_4_LANE,
+-	.i2c_addr_table = {0x34, 0x20, 0xff},
++	.i2c_addr_table = {0x1a, 0x34, 0x20, 0xff},
+ };
+ 
+ 
+-- 
+2.43.0
+

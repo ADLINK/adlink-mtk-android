@@ -1,0 +1,26 @@
+From f813e6a6dc508ba6fbc86e352608c6da4d18d28c Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Fri, 5 Jun 2026 14:50:34 +0530
+Subject: [PATCH 05/11] mxa312m: Adding-SD-Card-Support
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index e551760..7236caf 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -1204,7 +1204,7 @@ &mmc1 {
+ 	no-mmc;
+ 	no-sdio;
+ 	tune-64steps;
+-	cd-gpios = <&pio 2 GPIO_ACTIVE_HIGH>;
++	cd-gpios = <&pio 2 GPIO_ACTIVE_LOW>;
+ 	vmmc-supply = <&mt6359p_vpa_reg>;
+ 	vqmmc-supply = <&mt6359p_vsim1_reg>;
+ };
+-- 
+2.43.0
+

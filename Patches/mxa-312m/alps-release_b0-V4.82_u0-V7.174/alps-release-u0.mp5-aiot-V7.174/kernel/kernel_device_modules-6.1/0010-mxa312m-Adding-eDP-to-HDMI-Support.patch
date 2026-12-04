@@ -1,0 +1,364 @@
+From 21763ef11b1e019cc1da94f2c52d353351a43b51 Mon Sep 17 00:00:00 2001
+From: shiva-adlink <shivashankar.t@adlinktech.com>
+Date: Tue, 21 Jul 2026 13:44:05 +0530
+Subject: [PATCH 10/11] mxa312m: Adding-eDP-to-HDMI-Support
+
+Signed-off-by: shiva-adlink <shivashankar.t@adlinktech.com>
+---
+ .../boot/dts/mediatek/aiot8391p2_64_bsp.dts   |  26 +--
+ arch/arm64/boot/dts/mediatek/mt8189.dts       |   2 +-
+ .../mediatek_v2/mtk_drm_edp/mtk_drm_edp.c     | 162 ++++++++++++++++--
+ 3 files changed, 166 insertions(+), 24 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+index 465fc84..4eca273 100644
+--- a/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
++++ b/arch/arm64/boot/dts/mediatek/aiot8391p2_64_bsp.dts
+@@ -847,7 +847,7 @@ &i2c2{
+ };
+ 
+ &disp_dvo0 {
+-	status = "disabled";
++	status = "okay";
+ 	ports {
+ 		port {
+ 			disp_dvo0_out: endpoint {
+@@ -859,12 +859,12 @@ disp_dvo0_out: endpoint {
+ 
+ &edp_tx {
+ 	pinctrl-names = "default";
+-	//pinctrl-0 = <&edp_gpio_def_cfg>;
+-	status = "disabled";
++	pinctrl-0 = <&edp_gpio_def_cfg>;
++	status = "okay";
+ 	max-lane-count = <4>;
+ 	max-linkrate-mhz = <5400>;
+ 	use-hpd = <1>;
+-	use-edid = <0>;
++	use-edid = <1>;
+ 	external-monitor = <0>;
+ 
+ 	ports {
+@@ -879,19 +879,19 @@ edptx_in: endpoint {
+ 		port@1 {
+ 			reg = <1>;
+ 			edptx_out: endpoint {
+-				remote-endpoint = <&panel_edp_in>;
++				data-lanes = <0 1 2 3>;
+ 			};
+ 		};
+ 	};
+ };
+ 
+ &panel_edp {
+-	status = "disabled";
++	status = "okay";
+ 	enable-gpios = <&pio 108 0>;
+ 	power3v3-gpios = <&pio 109 0>;
+ 	power1v8-gpios = <&pio 110 0>;
+ 	width-mm = <344>;
+-	height-mm = <194>;
++       height-mm = <194>;
+ 	panel-timing {
+ 		clock-frequency = <617760000>;
+ 		hactive = <3840>;
+@@ -912,6 +912,8 @@ panel_edp_in: endpoint {
+ };
+ 
+ &dispsys_config {
++	scenario-num = <2>;
++	scenario = <0>,<13>;
+ 	//pinctrl-names = "mode_te_te";
+ 	//pinctrl-0 = <&mtkfb_pins_lcm_dsi_te>;
+ 	mboxes = <&gce 0 0 CMDQ_THR_PRIO_4>,
+@@ -967,7 +969,7 @@ &disp_pwm0 {
+ };
+ 
+ &dp_intf {
+-	status = "okay";
++	status = "disabled";
+ 	ports {
+ 		port {
+ 			dp_intf1_out: endpoint {
+@@ -978,7 +980,7 @@ dp_intf1_out: endpoint {
+ };
+ 
+ &dp_tx {
+-	status = "okay";
++	status = "disabled";
+ 	pinctrl-names = "default";
+ 	//pinctrl-0 = <&dp_gpio_def_cfg>;
+ 	ports {
+@@ -1206,11 +1208,13 @@ &pciephy {
+ 
+ /* PCIe pinmux start */
+ &pio {
+-/*	edp_gpio_def_cfg: edp-gpio-def-cfg{
++	edp_gpio_def_cfg: edp-gpio-def-cfg{
+ 		pins1 {
+ 			pinmux = <PINMUX_GPIO28__FUNC_EDP_TX_HPD>;
++			bias-pull-up;
+ 		};
+-	};*/
++	};
++
+ 	pcie_pins_default: pcie-default {
+ 		pins-cmd-dat {
+ 			pinmux = <PINMUX_GPIO48__FUNC_WAKEN>,
+diff --git a/arch/arm64/boot/dts/mediatek/mt8189.dts b/arch/arm64/boot/dts/mediatek/mt8189.dts
+index 7f01761..b7ca437 100644
+--- a/arch/arm64/boot/dts/mediatek/mt8189.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8189.dts
+@@ -5423,7 +5423,7 @@ disp_dvo0: disp-dvo0@14017000 {
+ 		};
+ 
+ 		edp_tx: edp-tx@11b70000 {
+-			compatible = "mediatek,mt8189-edp-tx";
++			compatible = "mediatek,mt8189-edp-hpd-tx";
+ 			status = "disabled";
+ 			reg = <0 0x11b70000 0 0x14000>,
+ 				<0 0x11e10000 0 0x1500>;
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
+index 0351b12..d46d3cc 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_edp/mtk_drm_edp.c
+@@ -73,6 +73,22 @@
+ #define MTK_EDP_MAX_LANE_COUNT			"max-lane-count"
+ #define MTK_EDP_MAX_LINK_RATE			"max-linkrate-mhz"
+ 
++/*
++ * BSP display capability cap for the eDP path on this board.
++ *
++ * The eDP-TX output feeds an external HDMI sink through an eDP->HDMI bridge
++ * (IT6563FN). Cap it at FHD @ 60 Hz. Higher modes (4K, 2.5K) exceed what the
++ * DVO clock can drive and either corrupt or drop to 30 Hz.
++ *
++ * IMPORTANT: mode_valid() alone does NOT remove a mode from the connector's
++ * mode list (/sys/class/drm/.../modes); it only prevents that mode from being
++ * *selected*. To actually drop the modes we must prune them in a get_modes
++ * hook after drm_add_edid_modes() has added them. See mtk_edp_bridge_get_modes.
++ */
++#define MTK_EDP_MAX_HDISPLAY		2560
++#define MTK_EDP_MAX_VDISPLAY		1440
++#define MTK_EDP_MAX_PIXCLK_KHZ		250000	/* 2560x1440@60 CVT-RB = 241500 */
++
+ enum {
+ 	MTK_DP_CAL_GLB_BIAS_TRIM = 0,
+ 	MTK_DP_CAL_CLKTX_IMPSE,
+@@ -970,7 +986,19 @@ static void mtk_edp_initialize_settings(struct mtk_edp *mtk_edp)
+ 	mtk_edp_update_bits(mtk_edp, DP_TX_TOP_RESET_AND_PROBE,
+ 						0x9100FF, 0x9100FF);
+ 
+-	mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_IRQ_MASK,
++	/*
++	 * Port of the upstream/Yocto mtk_dp.c edp-hpd-tx IRQ-mask split.
++	 * On this SoC the eDP block can drive an external sink (eDP->HDMI
++	 * bridge) instead of a soldered panel; the -hpd-tx compatible sets
++	 * bridge_type = DisplayPort. In that mode the upstream driver
++	 * programs BIT(3) only, whereas the eDP/panel mode keeps the
++	 * ENCODER/TRANS IRQ mask this driver has always used.
++	 */
++	if (mtk_edp->data->bridge_type == DRM_MODE_CONNECTOR_DisplayPort)
++		mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_IRQ_MASK,
++						BIT(3), BIT(3));
++	else
++		mtk_edp_update_bits(mtk_edp, MTK_DP_TOP_IRQ_MASK,
+ 						ENCODER_IRQ_MSK | TRANS_IRQ_MSK | BIT(3),
+ 						ENCODER_IRQ_MSK | TRANS_IRQ_MSK | BIT(3));
+ }
+@@ -2151,6 +2179,75 @@ static struct edid *mtk_edp_get_edid(struct drm_bridge *bridge,
+ 	return new_edid;
+ }
+ 
++/*
++ * get_modes hook.
++ *
++ * The .get_edid path (DRM bridge-connector core) adds EVERY EDID mode to the
++ * connector and then only marks over-spec ones MODE_BAD in mode_valid(). A
++ * MODE_BAD mode is still listed in /sys/class/drm/<conn>/modes and can still
++ * be picked as a fallback - which is why 3840x2160 kept appearing and the
++ * cap "had no effect".
++ *
++ * To genuinely limit the eDP output we implement get_modes ourselves: read
++ * the EDID, add its modes, then walk the connector's probed_modes list and
++ * REMOVE anything above the BSP cap. This actually shortens the mode list.
++ */
++static int mtk_edp_bridge_get_modes(struct drm_bridge *bridge,
++				    struct drm_connector *connector)
++{
++	struct drm_display_mode *mode, *tmp;
++	struct edid *edid;
++	int count = 0, pruned = 0;
++
++	pr_info("%s %s+\n", EDPTX_DEBUG_INFO, __func__);
++
++	edid = mtk_edp_get_edid(bridge, connector);
++	if (edid) {
++		drm_connector_update_edid_property(connector, edid);
++		count = drm_add_edid_modes(connector, edid);
++		kfree(edid);
++	}
++
++	if (count == 0) {
++		/* No EDID / DDC failed: offer a single known-good CEA 1080p60. */
++		mode = drm_mode_duplicate(connector->dev, &(struct drm_display_mode){
++			DRM_MODE("1920x1080", DRM_MODE_TYPE_DRIVER, 148500,
++				 1920, 2008, 2052, 2200, 0,
++				 1080, 1084, 1089, 1125, 0,
++				 DRM_MODE_FLAG_PHSYNC | DRM_MODE_FLAG_PVSYNC) });
++		if (mode) {
++			mode->type |= DRM_MODE_TYPE_PREFERRED;
++			drm_mode_probed_add(connector, mode);
++			count = 1;
++			pr_info("%s get_modes: no EDID, added fallback 1920x1080@60\n",
++				EDPTX_DEBUG_INFO);
++		}
++		goto out;
++	}
++
++	/* Prune anything above the BSP cap so it never reaches the mode list. */
++	list_for_each_entry_safe(mode, tmp, &connector->probed_modes, head) {
++		if (mode->hdisplay > MTK_EDP_MAX_HDISPLAY ||
++		    mode->vdisplay > MTK_EDP_MAX_VDISPLAY ||
++		    mode->clock    > MTK_EDP_MAX_PIXCLK_KHZ) {
++			pr_info("%s get_modes: prune %dx%d clk=%d (above BSP cap %dx%d/%dkHz)\n",
++				EDPTX_DEBUG_INFO, mode->hdisplay, mode->vdisplay,
++				mode->clock, MTK_EDP_MAX_HDISPLAY,
++				MTK_EDP_MAX_VDISPLAY, MTK_EDP_MAX_PIXCLK_KHZ);
++			list_del(&mode->head);
++			drm_mode_destroy(connector->dev, mode);
++			pruned++;
++			count--;
++		}
++	}
++	pr_info("%s get_modes: kept %d modes, pruned %d\n",
++		EDPTX_DEBUG_INFO, count, pruned);
++
++out:
++	pr_info("%s %s- (%d modes)\n", EDPTX_DEBUG_INFO, __func__, count);
++	return count;
++}
++
+ static ssize_t mtk_edp_aux_transfer(struct drm_dp_aux *mtk_aux,
+ 				   struct drm_dp_aux_msg *msg)
+ {
+@@ -2473,6 +2570,31 @@ mtk_edp_bridge_mode_valid(struct drm_bridge *bridge,
+ 		return MODE_CLOCK_HIGH;
+ 	}
+ 
++	/*
++	 * This eDP-TX drives an external HDMI sink through an eDP->HDMI bridge
++	 * (IT6563FN). HDMI sinks only reliably lock standard CEA timings; the
++	 * VESA modes some monitors advertise as EDID-preferred (e.g. 1600x900,
++	 * 1366x768, 1280x800, 1152x864) leave the monitor in standby with no
++	 * picture. Restrict this connector to a known-good CEA resolution so a
++	 * lockable mode is chosen by default. This only affects the eDP/DP
++	 * bridge connector; the primary DSI panel is untouched.
++	 *
++	 * Per SoC spec the eDP path supports up to 2.5K@60. 4K is pruned by the
++	 * get_modes cap; accept 2560x1440 and the standard CEA resolutions.
++	 */
++	if (!((mode->hdisplay == 2560 && mode->vdisplay == 1440) ||
++	      (mode->hdisplay == 1920 && mode->vdisplay == 1080) ||
++	      (mode->hdisplay == 1280 && mode->vdisplay == 720)  ||
++	      (mode->hdisplay == 720  && mode->vdisplay == 480)  ||
++	      (mode->hdisplay == 720  && mode->vdisplay == 576)  ||
++	      (mode->hdisplay == 640  && mode->vdisplay == 480))) {
++		pr_info("%s mode_valid reject non-CEA %dx%d (forcing CEA modes)\n",
++			EDPTX_DEBUG_INFO, mode->hdisplay, mode->vdisplay);
++		return MODE_BAD;
++	}
++	pr_info("%s mode_valid accept CEA %dx%d clk=%d\n",
++		EDPTX_DEBUG_INFO, mode->hdisplay, mode->vdisplay, mode->clock);
++
+ #ifdef EDPTX_DEBUG
+ 	pr_info("%s %s rate = %d\n", EDPTX_DEBUG_INFO, __func__, rate);
+ #endif
+@@ -2565,8 +2687,6 @@ static int mtk_edp_bridge_atomic_check(struct drm_bridge *bridge,
+ 				      struct drm_connector_state *conn_state)
+ {
+ 	struct mtk_edp *mtk_edp = mtk_edp_from_bridge(bridge);
+-	struct drm_display_info *display_info =
+-		&conn_state->connector->display_info;
+ 	struct drm_crtc *crtc = conn_state->crtc;
+ 	unsigned int input_bus_format;
+ 
+@@ -2578,11 +2698,14 @@ static int mtk_edp_bridge_atomic_check(struct drm_bridge *bridge,
+ 		 bridge_state->output_bus_cfg.format);
+ #endif
+ 
+-	/* set edp output color depth */
+-	if (display_info->bpc)
+-		mtk_edp->color_depth = display_info->bpc;
+-	else
+-		mtk_edp->color_depth = 8;
++	/*
++	 * The DVO feeds this encoder as RGB888 (8 bpc). Honoring the sink's
++	 * EDID bpc here (e.g. a 10-bit HDMI monitor via the eDP->HDMI bridge)
++	 * makes the encoder pack 8-bit pixel data as 10-bit, producing a
++	 * sheared/corrupted image. Upstream mtk_dp.c only ever programs 8 bpc;
++	 * match that until higher depths are wired end-to-end.
++	 */
++	mtk_edp->color_depth = 8;
+ 
+ 	switch (input_bus_format) {
+ 	case MEDIA_BUS_FMT_YUYV8_1X16:
+@@ -2624,7 +2747,7 @@ static const struct drm_bridge_funcs mtk_edp_bridge_funcs = {
+ 	.atomic_enable = mtk_edp_bridge_atomic_enable,
+ 	.atomic_disable = mtk_edp_bridge_atomic_disable,
+ 	.mode_valid = mtk_edp_bridge_mode_valid,
+-	.get_edid = mtk_edp_get_edid,
++	.get_modes = mtk_edp_bridge_get_modes,
+ 	.detect = mtk_edp_bdg_detect,
+ };
+ 
+@@ -2842,7 +2965,8 @@ static int mtk_edp_probe(struct platform_device *pdev)
+ 	int ret;
+ 
+ 	dev_info(dev, "test %s %s+\n", EDPTX_DEBUG_INFO, __func__);
+-
++	pr_err("ADLINK_BUILD_TAG_2026_07_27 probe running\n");
++	pr_info("EDPTRACE %s called\n", __func__);
+ 	mtk_edp = devm_kzalloc(dev, sizeof(*mtk_edp), GFP_KERNEL);
+ 	if (!mtk_edp)
+ 		return -ENOMEM;
+@@ -2914,8 +3038,12 @@ static int mtk_edp_probe(struct platform_device *pdev)
+ 	mtk_edp->bridge.of_node = dev->of_node;
+ 	mtk_edp->bridge.type = mtk_edp->data->bridge_type;
+ 	mtk_edp->bridge.ops = DRM_BRIDGE_OP_DETECT;
+-	if (mtk_edp->use_edid)
+-		mtk_edp->bridge.ops |= DRM_BRIDGE_OP_EDID;
++	/*
++	 * Use OP_MODES (our get_modes) rather than OP_EDID. OP_EDID makes the
++	 * core add every EDID mode and only filter via mode_valid, which does
++	 * NOT prune the mode list. get_modes lets us drop over-cap modes.
++	 */
++	mtk_edp->bridge.ops |= DRM_BRIDGE_OP_MODES;
+ 
+ 	if (mtk_edp->use_hpd)
+ 		mtk_edp->bridge.ops |= DRM_BRIDGE_OP_HPD;
+@@ -3087,11 +3215,21 @@ static const struct mtk_edp_data mt8189_edp_data = {
+ 	.efuse_fmt = mt8189_edp_efuse_fmt,
+ };
+ 
++static const struct mtk_edp_data mt8189_edp_hpd_data = {
++	.bridge_type = DRM_MODE_CONNECTOR_DisplayPort,
++	.smc_cmd = MTK_DP_SIP_ATF_EDP_VIDEO_UNMUTE,
++	.efuse_fmt = mt8189_edp_efuse_fmt,
++};
++
+ static const struct of_device_id mtk_edp_of_match[] = {
+ 	{
+ 		.compatible = "mediatek,mt8189-edp-tx",
+ 		.data = &mt8189_edp_data,
+ 	},
++	{
++		.compatible = "mediatek,mt8189-edp-hpd-tx",
++		.data = &mt8189_edp_hpd_data,
++	},
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, mtk_edp_of_match);
+-- 
+2.43.0
+
