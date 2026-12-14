@@ -83,10 +83,11 @@ $ cd ${HOME}/alps-release-u0.mp5-aiot-V7.174/kernel/kernel_device_modules-6.1
 $ git apply ${HOME}/adlink-mtk-android/Patches/osm-mtk520/alps-release_b0-V4.82_u0-V7.174/alps-release-u0.mp5-aiot-V7.174/kernel/kernel_device_modules-6.1/0001-osm-mtk520-kernel-add-initial-board-support.patch
 ```
 
-#### 2.2 Kernel (RTL8211 Ethernet PHY LED behavior)
+#### 2.2 Kernel (RTL8211 Ethernet PHY LED behavior and IPv4 CVE fix)
 ```shell
 $ cd ${HOME}/alps-release-u0.mp5-aiot-V7.174/kernel-6.1
 $ git apply ${HOME}/adlink-mtk-android/Patches/osm-mtk520/alps-release_b0-V4.82_u0-V7.174/alps-release-u0.mp5-aiot-V7.174/kernel-6.1/0001-osm-mtk520-kernel-fix-RTL8211-Ethernet-PHY-LED-behav.patch
+$ git apply ${HOME}/adlink-mtk-android/Patches/osm-mtk520/alps-release_b0-V4.82_u0-V7.174/alps-release-u0.mp5-aiot-V7.174/kernel-6.1/0002-ipv4-defer-inet_opt-ireq_opt-free-via-RCU-to-fix-CVE.patch
 ```
 
 #### 2.3 Vendor MediaTek (WLAN firmware and LK2 display settings)
