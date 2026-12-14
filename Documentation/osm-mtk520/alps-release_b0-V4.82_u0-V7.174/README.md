@@ -5,29 +5,26 @@
 1. Hardware Details
 2. Software Details
 3. Package structure
-4. Flashing the image and booting
-   4.1. Host Preparation & SP Flash Tool Setup
-   4.2. Flashing Android Image
-5. Peripheral testing
-   5.1. GPIO
-   5.2. SD Card
-   5.3. I2C
-   5.4. SPI
-   5.5. USB
-   5.6. DisplayPort (DP)
-   5.7. MIPI DSI Display
-   5.8. LVDS Display
-   5.9. Audio - TLV320 Audio Codec
-   5.10. MIPI CSI Camera
-   5.11. PWM
-   5.12. UART - Console
-   5.13. UART - Serial Ports
-   5.14. Ethernet
-   5.15. Wi-Fi
-   5.16. Bluetooth
-   5.17. PCIe / NVMe
-   5.18. RTC
-   5.19. ADC
+4. Peripheral testing
+   4.1. GPIO
+   4.2. SD Card
+   4.3. I2C
+   4.4. SPI
+   4.5. USB
+   4.6. DisplayPort (DP)
+   4.7. MIPI DSI Display
+   4.8. LVDS Display
+   4.9. Audio - TLV320 Audio Codec
+   4.10. MIPI CSI Camera
+   4.11. PWM
+   4.12. UART - Console
+   4.13. UART - Serial Ports
+   4.14. Ethernet
+   4.15. Wi-Fi
+   4.16. Bluetooth
+   4.17. PCIe / NVMe
+   4.18. RTC
+   4.19. ADC
 ```
 
 ## 1 Hardware Details
@@ -47,55 +44,27 @@
 
 ## 3 Package structure
 
+Download and extract the Android release package `adlink-osm-mtk520-android-baklava_V1_R1_261105.zip`:
+
 ```
-|---adlink-osm-mtk520-android-baklava_V1_R1_<feature>_261105
-    |--- android images
+|---adlink-osm-mtk520-android-baklava_V1_R1_261105
+    |--- android images (boot.img, dtbo.img, lk.img, super.img, etc.)
+    |--- download_agent/
+    |--- image/
+    |    |--- DP/     (lk.img, dtbo.img)
+    |    |--- DSI/    (lk.img, dtbo.img)
+    |    |--- LVDS/   (lk.img, dtbo.img)
     |--- README.md
 ```
-Depending on the required display interface, download and extract the corresponding Android release package:
-* **DisplayPort (DP)**: `adlink-osm-mtk520-android-baklava_V1_R1_DP_261105.zip`
-* **MIPI DSI**: `adlink-osm-mtk520-android-baklava_V1_R1_DSI_261105.zip`
-* **LVDS**: `adlink-osm-mtk520-android-baklava_V1_R1_LVDS_261105.zip`
+
+The `image/` directory contains display-specific `lk.img` and `dtbo.img` binaries for each supported display interface (`DP`, `DSI`, `LVDS`). Before flashing, copy the required display feature files (`cp image/<feature>/* .`) as described in the flashing instructions.
+
+For flashing instructions, refer to the [Flashing Android 16 for OSM-MTK520](https://github.com/ADLINK/adlink-mtk-android/wiki/Flashing-Android-16-for-OSM-MTK520) wiki page.
 
 
-## 4 Flashing the Image and Booting
+## 4 Peripheral testing
 
-### 4.1 Host Preparation & SP Flash Tool Setup
-* Follow instructions on the MediaTek website to prepare the Host PC (Linux) for the flashing process (setting up udev USB device rules):
-  https://genio.mediatek.com/doc/iot-yocto/latest/sw/yocto/get-started/env-setup/flash-env-linux.html#usb-device-rules
-
-* Download `SP_Flash_Tool_Selector_exe_Linux_v1.2444.00.100.tar.xz` from ADLINK.
-* Extract the archive and launch **SPFlashToolV6**:
-  ```shell
-  $ tar -xJvf SP_Flash_Tool_Selector_exe_Linux_v1.2444.00.100.tar.xz
-  $ cd SP_Flash_Tool_Selector_exe_Linux_v1.2444.00.100/SP_Flash_Tool_V6
-  $ ./SPFlashToolV6
-  ```
-
-### 4.2 Flashing Android Image
-1. Click **"choose"** and pick the `flash.xml` file from:
-   `<extracted_android_image>/download_agent/flash.xml`
-2. Select **"Format All + Download"** in the flashing option dropdown.
-3. Check **"Auto Reboot"** to allow the board to automatically boot the flashed image after completion.
-4. Click **"Download"** to start the flashing process.
-
-![Image Selection and Flashing](assets/image-selection-and-flashing.png)
-
-5. Now power on the board with the Micro USB port connected to the Host PC using a compatible cable.
-   The tool should detect the board and start downloading the images to the board.
-
-![Flashing in progress](assets/flashing-in-progress.png)
-
-6. Wait for the flashing process to complete.
-
-![Flashing Complete](assets/flashing-complete.png)
-
-The board will automatically reboot and boot the downloaded Android image.
-
-
-## 5 Peripheral testing
-
-### 5.1 GPIO
+### 4.1 GPIO
 
 GPIO pins on the expansion header can be controlled and monitored using `libgpiod` utilities (`gpioset` and `gpioget`).
 
@@ -145,7 +114,7 @@ Feed an input voltage signal to the pin and confirm the value read back:
   Confirm the output reads `1`.
 
 
-### 5.2 SD Card
+### 4.2 SD Card
 
 * Insert a formatted Micro SD card (FAT32/exFAT) into the SD card slot.
 * Verify SD card detection from root `adb shell`:
@@ -163,7 +132,7 @@ Feed an input voltage signal to the pin and confirm the value read back:
   ```
 
 
-### 5.3 I2C
+### 4.3 I2C
 
 I2C buses can be scanned using `i2c-tools`.
 
@@ -177,11 +146,11 @@ I2C buses can be scanned using `i2c-tools`.
   ```
 
 
-### 5.4 SPI
+### 4.4 SPI
 
 Two instances of SPI (`spidev0.0` and `spidev1.0`) are available for user applications and can be validated using the `spidevtest` utility in loopback mode.
 
-#### 5.4.1 SPI0 (`/dev/spidev0.0`) Loopback Test
+#### 4.4.1 SPI0 (`/dev/spidev0.0`) Loopback Test
 * **Pin Connection**: Connect MOSI and MISO pins together:
   - MOSI: **CN2902-4**
   - MISO: **CN2902-6**
@@ -199,7 +168,7 @@ Two instances of SPI (`spidev0.0` and `spidev1.0`) are available for user applic
   RX | 31 32 33 34 35 __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ __ |12345|
   ```
 
-#### 5.4.2 SPI1 (`/dev/spidev1.0`) Loopback Test
+#### 4.4.2 SPI1 (`/dev/spidev1.0`) Loopback Test
 * **Pin Connection**: Connect MOSI and MISO pins together:
   - MOSI: **CN2901-19**
   - MISO: **CN2904-1**
@@ -218,11 +187,11 @@ Two instances of SPI (`spidev0.0` and `spidev1.0`) are available for user applic
   ```
 
 
-### 5.5 USB
+### 4.5 USB
 
 The board features four USB Type-A host ports and one Micro USB port for ADB connection.
 
-#### 5.5.1 USB Host Ports (4x Type-A)
+#### 4.5.1 USB Host Ports (4x Type-A)
 * The four USB Type-A host ports can be validated by connecting appropriate USB devices such as a USB keyboard, mouse, or USB storage device (flash drive).
 * USB devices can be operated from the Android GUI, and connected storage devices will be accessible in the file manager.
 * Verify USB device enumeration from `adb shell`:
@@ -230,7 +199,7 @@ The board features four USB Type-A host ports and one Micro USB port for ADB con
   $ lsusb
   ```
 
-#### 5.5.2 Micro USB Port (Device Mode - ADB)
+#### 4.5.2 Micro USB Port (Device Mode - ADB)
 * Connect a Micro USB cable between the board's Micro USB port and the host PC.
 * Verify the ADB connection from the host terminal:
   ```shell
@@ -239,32 +208,32 @@ The board features four USB Type-A host ports and one Micro USB port for ADB con
   ```
 
 
-### 5.6 DisplayPort (DP)
+### 4.6 DisplayPort (DP)
 
-* Use the DP release image: `adlink-osm-mtk520-android-baklava_V1_R1_DP_261105.zip`.
+* Enable the DP display feature before flashing (`cp image/DP/* .`).
 * Connect a DisplayPort monitor to the DP connector before powering on the board. The DP display must be connected when Android boots.
 * Power on the board and verify that the Android UI (boot animation followed by the Home screen) displays properly on the DP monitor.
 * *(Note: Android will reboot if it does not detect any connected display device during boot, which is expected behavior).*
 
 
-### 5.7 MIPI DSI Display
+### 4.7 MIPI DSI Display
 
-* Use the DSI release image: `adlink-osm-mtk520-android-baklava_V1_R1_DSI_261105.zip`.
+* Enable the DSI display feature before flashing (`cp image/DSI/* .`).
 * Connect the MIPI DSI display panel to the DSI connector before powering on the board.
 * The supported MIPI DSI panel resolution is **1920x1200**.
 * Power on the board and verify that the Android UI (boot animation and Home screen) renders properly on the DSI panel at 1920x1200 resolution.
 * *(Note: The MIPI DSI feature is supported but is yet to be tested)*.
 
 
-### 5.8 LVDS Display
+### 4.8 LVDS Display
 
-* Use the LVDS release image: `adlink-osm-mtk520-android-baklava_V1_R1_LVDS_261105.zip`.
+* Enable the LVDS display feature before flashing (`cp image/LVDS/* .`).
 * Connect the LVDS display panel and backlight cable to the LVDS interface before powering on the board.
 * The supported LVDS panel resolution is **1280x800**.
 * Power on the board and verify video output, backlight, and that the Android UI renders properly at 1280x800 resolution. *(Note: The panel does not have touch support).*
 
 
-### 5.9 Audio - TLV320 Audio Codec
+### 4.9 Audio - TLV320 Audio Codec
 
 Audio playback and capture can be validated using the TLV320 audio codec via `tinyalsa` utilities.
 
@@ -283,7 +252,7 @@ $ tinyplay /data/local/tmp/test.wav
 ```
 
 
-### 5.10 MIPI CSI Camera
+### 4.10 MIPI CSI Camera
 
 * Android supports the D8 camera module on the MIPI CSI interface.
 * Connect the D8 camera module to the CSI connector before powering on the board.
@@ -291,7 +260,7 @@ $ tinyplay /data/local/tmp/test.wav
 * *(Note: The feature is supported and is yet to be tested).*
 
 
-### 5.11 PWM
+### 4.11 PWM
 
 PWM channels can be tested via the Linux sysfs interface under `/sys/class/pwm/pwmchip0`.
 
@@ -301,7 +270,7 @@ PWM channels can be tested via the Linux sysfs interface under `/sys/class/pwm/p
 | pwm1        | CN2904-9   |
 | pwm2        | CN2904-11  |
 
-#### 5.11.1 PWM1 Testing
+#### 4.11.1 PWM1 Testing
 From root `adb shell`:
 ```shell
 $ adb root
@@ -322,7 +291,7 @@ To configure for 1 kHz frequency (1 ms period, 50% duty cycle):
 # echo 0 > enable
 ```
 
-#### 5.11.2 PWM2 Testing
+#### 4.11.2 PWM2 Testing
 From root `adb shell`:
 ```shell
 # cd /sys/class/pwm/pwmchip0
@@ -335,7 +304,7 @@ From root `adb shell`:
 ```
 
 
-### 5.12 UART - Console
+### 4.12 UART - Console
 
 * Connect a USB Type-C cable between the Host PC and the Type-C connector (**CN703**) on the carrier board to get Android boot and console logs.
 * Open a terminal console on the Host PC (e.g., using `minicom` or `picocom`) configured with:
@@ -347,7 +316,7 @@ From root `adb shell`:
 * Power on the board to monitor bootloader and Android kernel console logs.
 
 
-### 5.13 UART - Serial Ports
+### 4.13 UART - Serial Ports
 
 Two serial ports, **UARTC** (`/dev/ttyS1`) and **UARTD** (`/dev/ttyS3`), are available on the expansion connectors.
 
@@ -399,7 +368,7 @@ $ adb shell
    ```
 
 
-### 5.14 Ethernet
+### 4.14 Ethernet
 
 The board supports two Ethernet ports:
 * **ETH0**: Driver `dwmac-mediatek`
@@ -440,7 +409,7 @@ eth1      Link encap:UNSPEC    Driver lan78xx
 * Ethernet connection status can also be verified in Android **Settings -> Network & Internet -> Ethernet**.
 
 
-### 5.15 Wi-Fi
+### 4.15 Wi-Fi
 
 Wi-Fi is supported and managed via Android Settings.
 
@@ -453,7 +422,7 @@ Wi-Fi is supported and managed via Android Settings.
   ```
 
 
-### 5.16 Bluetooth
+### 4.16 Bluetooth
 
 Bluetooth is supported and managed via Android Settings.
 
@@ -463,7 +432,7 @@ Bluetooth is supported and managed via Android Settings.
 * Confirm pairing and verify audio streaming or data transfer.
 
 
-### 5.17 PCIe / NVMe
+### 4.17 PCIe / NVMe
 
 * Connect an NVMe SSD drive to the M.2 port before powering on the board.
 * Run `lspci -nn -k` from `adb shell` to verify detection:
@@ -478,7 +447,7 @@ Bluetooth is supported and managed via Android Settings.
   ```
 
 
-### 5.18 RTC
+### 4.18 RTC
 
 The onboard Real-Time Clock keeps track of time across reboots and power cycles.
 
@@ -492,7 +461,7 @@ The onboard Real-Time Clock keeps track of time across reboots and power cycles.
 6. Verify that the system time is displayed correctly, confirming the time was preserved and synchronized by the RTC.
 
 
-### 5.19 ADC
+### 4.19 ADC
 
 Two ADC channels are available via the Industrial I/O (`iio`) sysfs interface under `/sys/bus/iio/devices/iio:device1/`.
 
@@ -508,7 +477,7 @@ $ adb root
 $ adb shell
 ```
 
-#### 5.19.1 ADC-0 (CN2903-1) Testing:
+#### 4.19.1 ADC-0 (CN2903-1) Testing:
 * Short **CN2903-1** to **GND**:
   ```shell
   # cat /sys/bus/iio/devices/iio:device1/in_voltage4_input
@@ -526,7 +495,7 @@ $ adb shell
   1376
   ```
 
-#### 5.19.2 ADC-1 (CN2903-2) Testing:
+#### 4.19.2 ADC-1 (CN2903-2) Testing:
 * Short **CN2903-2** to **GND**:
   ```shell
   # cat /sys/bus/iio/devices/iio:device1/in_voltage5_input

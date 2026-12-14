@@ -123,4 +123,4 @@ alps-release-u0.mp5-aiot-V7.174/out/target/product/aiot8391p2_64_bsp/merged
 ```
 
 ## Flashing the Built Image
-Instructions to flash the generated image using SP Flash Tool are covered in [README.md (Section 4: Flashing the Image and Booting)](README.md#4-flashing-the-image-and-booting).
+Instructions to flash the generated image using SP Flash Tool are covered in [Flashing Android 16 for OSM-MTK520](https://github.com/ADLINK/adlink-mtk-android/wiki/Flashing-Android-16-for-OSM-MTK520).
